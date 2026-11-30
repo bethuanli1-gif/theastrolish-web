@@ -415,16 +415,39 @@ function initApp() {
       };
 
       const wantSaveProfile = document.getElementById('inputSaveProfile')?.checked;
-      if (wantSaveProfile && window.AstrolishAccount) {
+      const editingChartId = window.AstrolishAccount?.getEditingChartId?.();
+      if ((wantSaveProfile || editingChartId) && window.AstrolishAccount) {
         const currentUser = window.AstrolishAccount.getActiveUser();
         if (!currentUser) {
           window.AstrolishAccount.requireAccountForSaving(payload);
           return;
+        } else if (editingChartId && window.AstrolishAccount.updateChartForUser) {
+          const updateRes = window.AstrolishAccount.updateChartForUser(
+            currentUser.email,
+            editingChartId,
+            payload
+          );
+          if (updateRes?.syncPromise) {
+            try {
+              await Promise.race([
+                updateRes.syncPromise,
+                new Promise((r) => setTimeout(r, 1500))
+              ]);
+            } catch (_) {}
+          }
         } else {
           const saveRes = window.AstrolishAccount.saveBirthProfileToUser(currentUser.email, payload);
           if (saveRes && !saveRes.ok && saveRes.reason === 'limit_reached') {
             window.AstrolishAccount.openAccountWithMessage(saveRes.message);
             return;
+          }
+          if (saveRes?.syncPromise) {
+            try {
+              await Promise.race([
+                saveRes.syncPromise,
+                new Promise((r) => setTimeout(r, 1500))
+              ]);
+            } catch (_) {}
           }
         }
       }

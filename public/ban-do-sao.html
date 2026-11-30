@@ -132,12 +132,46 @@
     </section>
   </main>
 
+  <!-- Modal cảnh báo khi khách bấm Đổi thông tin sinh trên lá số đã gửi đăng ký giải mã -->
+  <div class="gc-modal" id="ncOrderWarnModal" aria-hidden="true">
+    <div class="gc-modal__box" style="max-width: 520px; text-align: center;">
+      <button class="gc-modal__close" id="ncOrderWarnClose" type="button" aria-label="Đóng">✕</button>
+      <div style="font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.16em; color: var(--gold); margin-bottom: 10px; text-transform: uppercase;">
+        ✦ LƯU Ý TỌA ĐỘ ĐÃ ĐĂNG KÝ GIẢI MÃ ✦
+      </div>
+      <h2 style="margin-bottom: 12px;">Thông Tin Này Đã Được Gửi Tới The Astrolish</h2>
+      <p class="lead" style="line-height: 1.68; margin-bottom: 22px; color: var(--cream);">
+        Thông tin ngày, giờ và nơi sinh hiện tại đã được gửi tới <strong>The Astrolish</strong> trong đơn đăng ký giải mã <strong id="ncWarnOrderCode" style="color: var(--neon-blue);">#AST</strong>.<br><br>
+        Bạn có chắc chắn muốn thay đổi thông tin sinh hiện tại không? Nếu không, bạn hãy bấm nút <strong>Tạo 1 bản đồ sao mới</strong> bên dưới.
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="gc-cta" id="ncWarnCreateNewBtn" style="margin-top: 0;">
+          <span>✦ + TẠO 1 BẢN ĐỒ SAO MỚI</span>
+        </button>
+        <button
+          type="button"
+          id="ncWarnConfirmEditBtn"
+          style="width: 100%; padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(244, 180, 26, 0.45); background: rgba(244, 180, 26, 0.1); color: var(--gold); font-family: var(--f-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;"
+        >
+          CHẮC CHẮN THAY ĐỔI THÔNG TIN HIỆN TẠI
+        </button>
+        <button
+          type="button"
+          id="ncWarnCancelBtn"
+          style="width: 100%; padding: 11px 16px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: var(--cream-dim); font-family: var(--f-mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase;"
+        >
+          KHÔNG, GIỮ NGUYÊN BẢN ĐỒ SAO NÀY
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal đổi thông tin ngày giờ sinh ngay trên trang kết quả -->
   <div class="gc-modal" id="gcModal" aria-hidden="true">
     <div class="gc-modal__box">
       <button class="gc-modal__close" id="gcModalClose" type="button" aria-label="Đóng">✕</button>
-      <h2>Giải mã bản đồ sao cá nhân</h2>
-      <p class="lead">Nhập ngày giờ và nơi sinh chính xác để mở khóa bản đồ sao vũ trụ của bạn.</p>
+      <h2 id="ncModalTitle">Giải mã bản đồ sao cá nhân</h2>
+      <p class="lead" id="ncModalLead">Nhập ngày giờ và nơi sinh chính xác để mở khóa bản đồ sao vũ trụ của bạn.</p>
       <div id="calcStageWrapper">
         <form id="natalChartForm">
           <div class="gc-field">

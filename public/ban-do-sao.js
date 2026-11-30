@@ -9,6 +9,46 @@
   const MONO = '\uFE0E';
   const $ = (id) => document.getElementById(id);
 
+  function getActiveOrderContext(payload) {
+    const params = new URLSearchParams(window.location.search);
+    const urlFromOrder = params.get('fromOrder') === '1';
+    const urlOrderCode = params.get('orderCode') || '';
+    const urlOrderId = params.get('orderId') || '';
+
+    let sessionCtx = null;
+    try {
+      const raw = sessionStorage.getItem('astrolish_order_chart_ctx');
+      if (raw) sessionCtx = JSON.parse(raw);
+    } catch (_) {}
+
+    const matchesSessionCtx =
+      sessionCtx &&
+      sessionCtx.fromOrder &&
+      payload &&
+      Number(sessionCtx.day) === Number(payload.day) &&
+      Number(sessionCtx.month) === Number(payload.month) &&
+      Number(sessionCtx.year) === Number(payload.year) &&
+      Number(sessionCtx.hour) === Number(payload.hour) &&
+      Number(sessionCtx.minute) === Number(payload.minute);
+
+    if (urlFromOrder || matchesSessionCtx) {
+      const code = urlOrderCode || sessionCtx?.orderCode || '';
+      const id = urlOrderId || sessionCtx?.orderId || '';
+      const qs = new URLSearchParams({
+        ...(code ? { code } : {}),
+        ...(id ? { id } : {})
+      }).toString();
+      return {
+        isFromOrder: true,
+        orderCode: code || '#AST',
+        orderId: id,
+        trackingUrl: `/theo-doi-don-hang.html${qs ? `?${qs}` : ''}`
+      };
+    }
+
+    return { isFromOrder: false, orderCode: '', orderId: '', trackingUrl: '' };
+  }
+
   const SIGN_TRAITS_VI = {
     aries: {
       sunDesc: 'Nguồn năng lượng rực lửa của người mở đường, dấn thân với trái tim dũng cảm và ý chí tiên phong.',
@@ -242,8 +282,17 @@
     }).toString();
 
     const deepCtaBtn = $('ncDeepCtaBtn');
+    const orderCtx = getActiveOrderContext(activePayload);
+    const targetCtaHref = orderCtx.isFromOrder ? orderCtx.trackingUrl : `/dang-ky.html?${regQuery}`;
+
     if (deepCtaBtn) {
-      deepCtaBtn.href = `/dang-ky.html?${regQuery}`;
+      deepCtaBtn.href = targetCtaHref;
+      const spanEl = deepCtaBtn.querySelector('span');
+      if (spanEl) {
+        spanEl.textContent = orderCtx.isFromOrder
+          ? `✦ THEO DÕI ĐƠN GIẢI MÃ (${orderCtx.orderCode})`
+          : '✦ ĐĂNG KÝ GIẢI ĐÁP CHUYÊN SÂU';
+      }
     }
 
     // 1. Vòng tròn lá số
@@ -295,9 +344,9 @@
           <p class="nc-b3-card__desc">${acTraits.acDesc}</p>
         </article>
 
-        <a href="/dang-ky.html?${regQuery}" class="nc-b3-inline-cta rp-reveal" style="--rp-delay:240ms">
-          <span>✦ Khám phá ý nghĩa chuyên sâu từng hành tinh &amp; lời khuyên cho riêng bạn</span>
-          <strong class="nc-b3-inline-cta__action">Đăng ký giải mã →</strong>
+        <a href="${targetCtaHref}" class="nc-b3-inline-cta rp-reveal" style="--rp-delay:240ms">
+          <span>✦ ${orderCtx.isFromOrder ? `Bản đồ sao này đã đăng ký giải mã (${orderCtx.orderCode}) — kiểm tra tiến trình đơn hàng` : 'Khám phá ý nghĩa chuyên sâu từng hành tinh &amp; lời khuyên cho riêng bạn'}</span>
+          <strong class="nc-b3-inline-cta__action">${orderCtx.isFromOrder ? 'Theo dõi đơn hàng →' : 'Đăng ký giải mã →'}</strong>
         </a>
       `;
     }
@@ -486,7 +535,7 @@
     }
   }
 
-  /* ---------- 5. Modal đổi thông tin sinh ngay trên trang ---------- */
+  /* ---------- 5. Modal đổi thông tin sinh ngay trên trang (kèm Cảnh báo khi mở từ đơn đã gửi) ---------- */
   function initEditModal() {
     const modal = $('gcModal');
     const openBtn = $('ncEditBtn');
@@ -494,12 +543,41 @@
     const form = $('natalChartForm');
     const presetPlace = $('inputPresetPlace');
 
-    const openModal = () => {
-      if (modal) {
-        modal.classList.add('is-open');
-        modal.setAttribute('aria-hidden', 'false');
+    const warnModal = $('ncOrderWarnModal');
+    const warnClose = $('ncOrderWarnClose');
+    const warnCancelBtn = $('ncWarnCancelBtn');
+    const warnConfirmEditBtn = $('ncWarnConfirmEditBtn');
+    const warnCreateNewBtn = $('ncWarnCreateNewBtn');
+
+    let clearOrderAssociationOnSubmit = false;
+
+    const openModal = (isCreateNewMode = false) => {
+      if (!modal) return;
+      const modalTitle = $('ncModalTitle');
+      const modalLead = $('ncModalLead');
+      const calcBtnSpan = $('btnCalculateChart')?.querySelector('span');
+
+      if (isCreateNewMode) {
+        clearOrderAssociationOnSubmit = true;
+        if (modalTitle) modalTitle.textContent = 'Tạo một bản đồ sao mới';
+        if (modalLead) modalLead.textContent = 'Nhập thông tin ngày giờ và nơi sinh mới để lập một bản đồ sao độc lập (không ảnh hưởng tới đơn đã gửi).';
+        if (calcBtnSpan) calcBtnSpan.textContent = '✦ TẠO BẢN ĐỒ SAO MỚI ✦';
+        if ($('inputName')) {
+          $('inputName').value = '';
+          $('inputName').placeholder = 'Nhập họ tên hoặc biệt danh cho lá số mới...';
+        }
+      } else {
+        clearOrderAssociationOnSubmit = false;
+        if (modalTitle) modalTitle.textContent = 'Giải mã bản đồ sao cá nhân';
+        if (modalLead) modalLead.textContent = 'Nhập ngày giờ và nơi sinh chính xác để mở khóa bản đồ sao vũ trụ của bạn.';
+        if (calcBtnSpan) calcBtnSpan.textContent = '✦ CẬP NHẬT BẢN ĐỒ SAO ✦';
+        populateFormFromPayload(getQueryPayload());
       }
+
+      modal.classList.add('is-open');
+      modal.setAttribute('aria-hidden', 'false');
     };
+
     const closeModal = () => {
       if (modal) {
         modal.classList.remove('is-open');
@@ -507,7 +585,56 @@
       }
     };
 
-    if (openBtn) openBtn.addEventListener('click', openModal);
+    const openWarnModal = (orderCode) => {
+      if (!warnModal) {
+        openModal(false);
+        return;
+      }
+      if ($('ncWarnOrderCode')) {
+        $('ncWarnOrderCode').textContent = orderCode ? `(${orderCode})` : '';
+      }
+      warnModal.classList.add('is-open');
+      warnModal.setAttribute('aria-hidden', 'false');
+    };
+
+    const closeWarnModal = () => {
+      if (warnModal) {
+        warnModal.classList.remove('is-open');
+        warnModal.setAttribute('aria-hidden', 'true');
+      }
+    };
+
+    if (openBtn) {
+      openBtn.addEventListener('click', () => {
+        const orderCtx = getActiveOrderContext(getQueryPayload());
+        if (orderCtx.isFromOrder) {
+          openWarnModal(orderCtx.orderCode);
+        } else {
+          openModal(false);
+        }
+      });
+    }
+
+    if (warnClose) warnClose.addEventListener('click', closeWarnModal);
+    if (warnCancelBtn) warnCancelBtn.addEventListener('click', closeWarnModal);
+    if (warnConfirmEditBtn) {
+      warnConfirmEditBtn.addEventListener('click', () => {
+        closeWarnModal();
+        openModal(false);
+      });
+    }
+    if (warnCreateNewBtn) {
+      warnCreateNewBtn.addEventListener('click', () => {
+        closeWarnModal();
+        openModal(true);
+      });
+    }
+    if (warnModal) {
+      warnModal.addEventListener('click', (e) => {
+        if (e.target === warnModal) closeWarnModal();
+      });
+    }
+
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
     if (modal) {
       modal.addEventListener('click', (e) => {
@@ -515,7 +642,10 @@
       });
     }
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Escape') {
+        closeModal();
+        closeWarnModal();
+      }
     });
 
     if (presetPlace) {
@@ -547,6 +677,14 @@
           longitude: Number($('inputLongitude')?.value || 106.7009),
           timezone: 7
         };
+
+        if (clearOrderAssociationOnSubmit) {
+          try {
+            sessionStorage.removeItem('astrolish_order_chart_ctx');
+          } catch (_) {}
+          clearOrderAssociationOnSubmit = false;
+        }
+
         const qs = new URLSearchParams(payload).toString();
         window.history.replaceState(null, '', `/ban-do-sao.html?${qs}`);
         closeModal();

@@ -178,6 +178,97 @@ import { db, doc, getDoc } from './firebase-config.js';
     }
 
     updateStatusUI(order.status || 'payment_reported');
+    syncNatalChartLinks(order);
+  }
+
+  function buildNatalUrlFromOrder(order) {
+    const code = order?.invoiceCode || '';
+    const docId = order?.docId || '';
+    let day = 15;
+    let month = 10;
+    let year = 1998;
+    if (order?.birthDate) {
+      const dParts = String(order.birthDate).split('-');
+      if (dParts.length === 3) {
+        year = Number(dParts[0]) || 1998;
+        month = Number(dParts[1]) || 10;
+        day = Number(dParts[2]) || 15;
+      }
+    }
+    let hour = 14;
+    let minute = 30;
+    if (order?.birthTime) {
+      const tParts = String(order.birthTime).split(':');
+      if (tParts.length >= 2) {
+        hour = Number(tParts[0] ?? 14);
+        minute = Number(tParts[1] ?? 30);
+      }
+    }
+
+    let prevPayload = null;
+    try {
+      const raw = sessionStorage.getItem('astrolish_natal_payload');
+      if (raw) prevPayload = JSON.parse(raw);
+    } catch (_) {}
+
+    const placeName = order?.birthPlace || prevPayload?.placeName || 'TP. Hồ Chí Minh, Việt Nam';
+    const latitude = prevPayload?.latitude || 10.7769;
+    const longitude = prevPayload?.longitude || 106.7009;
+
+    const qs = new URLSearchParams({
+      name: order?.fullName || prevPayload?.name || 'Khách Lữ Hành Vũ Trụ',
+      gender: prevPayload?.gender || 'female',
+      day,
+      month,
+      year,
+      hour,
+      minute,
+      placeName,
+      latitude,
+      longitude,
+      timezone: 7,
+      fromOrder: '1',
+      ...(code ? { orderCode: code } : {}),
+      ...(docId ? { orderId: docId } : {})
+    }).toString();
+
+    return {
+      url: `/ban-do-sao.html?${qs}`,
+      ctx: {
+        fromOrder: true,
+        orderCode: code,
+        orderId: docId,
+        name: order?.fullName || '',
+        day,
+        month,
+        year,
+        hour,
+        minute,
+        placeName
+      }
+    };
+  }
+
+  function syncNatalChartLinks(order) {
+    if (!order) return;
+    const { url, ctx } = buildNatalUrlFromOrder(order);
+    const viewBtn = $('otViewMyChartBtn');
+    const topNavLink = $('otTopNavNatalLink');
+
+    const saveOrderCtx = () => {
+      try {
+        sessionStorage.setItem('astrolish_order_chart_ctx', JSON.stringify(ctx));
+      } catch (_) {}
+    };
+
+    if (viewBtn) {
+      viewBtn.href = url;
+      viewBtn.addEventListener('click', saveOrderCtx);
+    }
+    if (topNavLink) {
+      topNavLink.href = url;
+      topNavLink.addEventListener('click', saveOrderCtx);
+    }
   }
 
   /* ---------- 4. Đồng bộ trạng thái mới nhất từ Firestore nếu có quyền đọc ---------- */

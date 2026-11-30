@@ -403,6 +403,7 @@
   const ACC_SESSION_KEY = 'astrolish_active_user_v1';
   const MAX_CHARTS_PER_USER = 3;
   let pendingBirthPayload = null;
+  let editingChartId = null;
   let isAuthActionInProgress = false;
 
   function loadAccounts() {
@@ -633,10 +634,13 @@
     if (!hint) return;
     if (user) {
       const count = getUserChartsCount(user.email);
-      if (user.role === 'admin') {
+      if (editingChartId) {
+        hint.textContent = `(Đang chỉnh sửa bản đồ sao đã lưu của ${user.name || user.email} — thông tin mới sẽ ghi đè trực tiếp vào lá số này)`;
+        if (saveCb) saveCb.checked = true;
+      } else if (user.role === 'admin') {
         hint.textContent = `(Admin: ${user.name || user.email} · Đã lưu ${count} bản đồ sao — không giới hạn số lượng)`;
       } else if (count >= MAX_CHARTS_PER_USER) {
-        hint.textContent = `(Tài khoản ${user.email} đã đạt giới hạn tối đa ${MAX_CHARTS_PER_USER}/${MAX_CHARTS_PER_USER} bản đồ sao. Hãy xóa bớt lá số cũ trong "Bản đồ sao của tôi" nếu muốn lưu lá số mới)`;
+        hint.textContent = `(Tài khoản ${user.email} đã đạt giới hạn tối đa ${MAX_CHARTS_PER_USER}/${MAX_CHARTS_PER_USER} bản đồ sao. Hãy xóa hoặc bấm "Sửa" lá số cũ trong "Bản đồ sao của tôi")`;
         if (saveCb) saveCb.checked = false;
       } else {
         hint.textContent = `(Đang đăng nhập: ${user.name || user.email} · Đã lưu ${count}/${MAX_CHARTS_PER_USER} bản đồ sao — thông tin sinh sẽ được lưu vào tài khoản của bạn)`;
@@ -688,15 +692,64 @@
     return { ok: true, count: accounts[idx].charts.length, syncPromise };
   }
 
+  function updateChartForUser(email, chartId, payload) {
+    if (!email || !chartId || !payload) return { ok: false, reason: 'invalid' };
+    const emailKey = email.toLowerCase();
+    const accounts = loadAccounts();
+    const idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === emailKey);
+    if (idx === -1 || !Array.isArray(accounts[idx].charts)) {
+      return saveBirthProfileToUser(email, payload);
+    }
+
+    const chartIdx = accounts[idx].charts.findIndex((c, i) => (c.id || `chart_${i}`) === chartId);
+    if (chartIdx === -1) {
+      return saveBirthProfileToUser(email, payload);
+    }
+
+    accounts[idx].charts[chartIdx] = {
+      ...accounts[idx].charts[chartIdx],
+      ...payload,
+      id: chartId,
+      savedAt: new Date().toLocaleDateString('vi-VN')
+    };
+    editingChartId = null;
+    saveAccounts(accounts);
+    const syncPromise = syncAccountToFirebase(accounts[idx]);
+    syncSaveCheckboxHint();
+    return { ok: true, updated: true, count: accounts[idx].charts.length, syncPromise };
+  }
+
   function deleteChartFromUser(email, chartId) {
     if (!email || !chartId) return;
     const accounts = loadAccounts();
     const idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === email.toLowerCase());
     if (idx !== -1 && Array.isArray(accounts[idx].charts)) {
-      accounts[idx].charts = accounts[idx].charts.filter((c) => c.id !== chartId);
+      accounts[idx].charts = accounts[idx].charts.filter((c, i) => (c.id || `chart_${i}`) !== chartId);
       saveAccounts(accounts);
       syncAccountToFirebase(accounts[idx]);
       syncSaveCheckboxHint();
+    }
+  }
+
+  function populateBirthModalForm(chartData) {
+    if (!chartData) return;
+    if ($('inputName')) $('inputName').value = chartData.name || '';
+    if ($('inputGender')) $('inputGender').value = chartData.gender || 'female';
+    if ($('inputDay')) $('inputDay').value = chartData.day || 15;
+    if ($('inputMonth')) $('inputMonth').value = String(chartData.month || 10);
+    if ($('inputYear')) $('inputYear').value = chartData.year || 1998;
+    if ($('inputHour')) $('inputHour').value = chartData.hour ?? 14;
+    if ($('inputMinute')) $('inputMinute').value = chartData.minute ?? 30;
+    if ($('inputPlaceName')) $('inputPlaceName').value = chartData.placeName || 'TP. Hồ Chí Minh, Việt Nam';
+    if ($('inputLatitude')) $('inputLatitude').value = chartData.latitude || 10.7769;
+    if ($('inputLongitude')) $('inputLongitude').value = chartData.longitude || 106.7009;
+    if (window.AstrolishVNLocations && $('inputPresetPlace')) {
+      const cleanName = String(chartData.placeName || '').replace(', Việt Nam', '').trim();
+      const matched = window.AstrolishVNLocations.find(cleanName);
+      if (matched) {
+        $('inputPresetPlace').value = matched.optionValue;
+        $('inputPresetPlace').dispatchEvent(new Event('change'));
+      }
     }
   }
 
@@ -705,6 +758,11 @@
     getActiveUser,
     getUserChartsCount,
     saveBirthProfileToUser,
+    updateChartForUser,
+    getEditingChartId: () => editingChartId,
+    clearEditingChartId: () => {
+      editingChartId = null;
+    },
     openAccountWithMessage(message) {
       closeModal();
       openAccountModal('login', false);
@@ -717,8 +775,17 @@
     }
   };
 
-  const openModal = () => {
+  const openModal = (keepEditingState = false) => {
     if (modal) {
+      if (keepEditingState !== true) {
+        editingChartId = null;
+      }
+      const calcBtnSpan = $('btnCalculateChart')?.querySelector('span');
+      if (calcBtnSpan) {
+        calcBtnSpan.textContent = editingChartId
+          ? '✦ LƯU THAY ĐỔI & XEM BẢN ĐỒ SAO ✦'
+          : '✦ TRA CỨU BẢN ĐỒ SAO ✦';
+      }
       syncSaveCheckboxHint();
       modal.classList.add('is-open');
       modal.setAttribute('aria-hidden', 'false');
@@ -868,22 +935,27 @@
       savedList.innerHTML = `
         <div class="gc-acc-section-head">
           <span>DỮ LIỆU BẢN ĐỒ SAO ĐÃ LƯU (${charts.length} / ${MAX_CHARTS_PER_USER} TỐI ĐA)</span>
-          ${isFull ? `<span class="gc-acc-limit-tag">Đã đạt giới hạn 3 bản đồ sao · Xóa bớt nếu muốn lưu lá số mới</span>` : ''}
+          ${isFull ? `<span class="gc-acc-limit-tag">Đã đạt giới hạn 3 bản đồ sao · Bạn có thể Sửa hoặc Xóa lá số bên dưới</span>` : ''}
         </div>
         ${charts
-          .map(
-            (c) => `
+          .map((c, idx) => {
+            const chartId = c.id || `chart_${idx}`;
+            const safeChartObj = { ...c, id: chartId };
+            const serialized = JSON.stringify(safeChartObj).replace(/'/g, '&#39;');
+            const safeName = String(c.name || 'Bản đồ sao').replace(/"/g, '&quot;');
+            return `
           <div class="gc-acc-card">
             <div class="gc-acc-card__info">
               <strong>✦ ${c.name}</strong>
               <span>Ngày sinh: ${String(c.day).padStart(2, '0')}/${String(c.month).padStart(2, '0')}/${c.year} lúc ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')} · Nơi sinh: ${c.placeName}</span>
             </div>
-            <div class="gc-acc-card__btns">
-              <button type="button" class="gc-acc-open-chart" data-chart='${JSON.stringify(c).replace(/'/g, '&#39;')}'>XEM BẢN ĐỒ SAO →</button>
-              <button type="button" class="gc-acc-del-chart" data-chart-id="${c.id}" title="Xóa bản đồ sao này">✕</button>
+            <div class="gc-acc-card__btns" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="gc-acc-open-chart" data-chart='${serialized}'>XEM BẢN ĐỒ SAO →</button>
+              <button type="button" class="gc-acc-edit-chart" data-chart-id="${chartId}" data-chart='${serialized}' title="Sửa thông tin bản đồ sao này" style="padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(244, 180, 26, 0.45); background: rgba(244, 180, 26, 0.12); color: #f4b41a; font-family: var(--f-mono); font-size: 11px; font-weight: 600;">✎ SỬA</button>
+              <button type="button" class="gc-acc-del-chart" data-chart-id="${chartId}" data-chart-name="${safeName}" title="Xóa bản đồ sao này" style="padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 107, 107, 0.4); background: rgba(255, 107, 107, 0.12); color: #ff6b6b; font-family: var(--f-mono); font-size: 11px; font-weight: 600;">🗑 XÓA</button>
             </div>
-          </div>`
-          )
+          </div>`;
+          })
           .join('')}
       `;
     }
@@ -1212,10 +1284,28 @@
       if (delBtn) {
         const user = getActiveUser();
         const chartId = delBtn.getAttribute('data-chart-id');
+        const chartName = delBtn.getAttribute('data-chart-name') || 'này';
         if (user && chartId) {
-          deleteChartFromUser(user.email, chartId);
-          renderAccountDashboard();
+          if (confirm(`Bạn có chắc chắn muốn xóa bản đồ sao "${chartName}" khỏi danh sách đã lưu không?`)) {
+            deleteChartFromUser(user.email, chartId);
+            renderAccountDashboard();
+            showAccUserNotice(`✦ Đã xóa bản đồ sao "${chartName}" khỏi danh sách của bạn.`, false);
+          }
         }
+        return;
+      }
+
+      const editBtn = e.target.closest('.gc-acc-edit-chart');
+      if (editBtn) {
+        try {
+          const chartPayload = JSON.parse(editBtn.getAttribute('data-chart'));
+          editingChartId = editBtn.getAttribute('data-chart-id') || chartPayload.id;
+          populateBirthModalForm(chartPayload);
+          const saveCb = $('inputSaveProfile');
+          if (saveCb) saveCb.checked = true;
+          closeAccountModal();
+          openModal(true);
+        } catch (_) {}
         return;
       }
 
