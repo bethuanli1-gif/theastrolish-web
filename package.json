@@ -6,7 +6,9 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node test-natal.js"
+    "test": "node test-natal.js",
+    "deploy": "node scripts/auto-deploy.js",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "astronomy-engine": "^2.1.19",

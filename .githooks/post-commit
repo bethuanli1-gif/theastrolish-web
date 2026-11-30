@@ -1,0 +1,3 @@
+#!/bin/sh
+# Git post-commit hook: Tự động push lên GitHub và deploy lên Vercel sau mỗi lần commit
+node scripts/auto-deploy.js

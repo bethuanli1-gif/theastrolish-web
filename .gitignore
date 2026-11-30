@@ -1,5 +1,6 @@
 node_modules/
 .firebase/
+.vercel/
 .agents/
 AGENTS.md
 skills-lock.json
