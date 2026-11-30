@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ĐĂNG KÝ GIẢI MÃ BẢN ĐỒ SAO — THE ASTROLISH</title>
+  <meta name="description" content="Đăng ký giải mã bản đồ sao cá nhân thủ công từ The Astrolish. Phân tích chuyên sâu từng ý nghĩa hành tinh, 12 nhà, lời khuyên cuộc sống và các chủ đề mở rộng." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/theme-gamecore.css" />
+</head>
+<body class="gc-retro-page gc-register-page">
+
+  <!-- Lớp nền Vector Thiên Văn chuyển động mờ ảo nhẹ nhàng phía sau -->
+  <div class="rg-ambient-bg" aria-hidden="true">
+    <div class="rg-ambient-nebula rg-ambient-nebula--1"></div>
+    <div class="rg-ambient-nebula rg-ambient-nebula--2"></div>
+
+    <!-- Vòng quỹ đạo la bàn lớn bên phải trên -->
+    <svg class="rg-ambient-svg rg-ambient-svg--orbit-1" viewBox="0 0 800 800">
+      <circle cx="400" cy="400" r="350" stroke="rgba(25, 181, 255, 0.14)" stroke-width="1" stroke-dasharray="4 14" fill="none" />
+      <circle cx="400" cy="400" r="275" stroke="rgba(244, 180, 26, 0.13)" stroke-width="1" fill="none" />
+      <circle cx="400" cy="400" r="190" stroke="rgba(25, 181, 255, 0.1)" stroke-width="1" stroke-dasharray="2 8" fill="none" />
+      <line x1="30" y1="400" x2="770" y2="400" stroke="rgba(25, 181, 255, 0.07)" stroke-width="1" />
+      <line x1="400" y1="30" x2="400" y2="770" stroke="rgba(25, 181, 255, 0.07)" stroke-width="1" />
+      <path d="M400 32 L408 54 L430 62 L408 70 L400 92 L392 70 L370 62 L392 54 Z" fill="rgba(244, 180, 26, 0.35)" />
+      <circle cx="675" cy="400" r="5" fill="rgba(25, 181, 255, 0.45)" />
+      <circle cx="210" cy="400" r="3.5" fill="rgba(244, 180, 26, 0.4)" />
+    </svg>
+
+    <!-- Vòng thiên cầu thứ hai bên trái dưới -->
+    <svg class="rg-ambient-svg rg-ambient-svg--orbit-2" viewBox="0 0 700 700">
+      <circle cx="350" cy="350" r="300" stroke="rgba(244, 180, 26, 0.12)" stroke-width="1" stroke-dasharray="6 16" fill="none" />
+      <circle cx="350" cy="350" r="215" stroke="rgba(25, 181, 255, 0.12)" stroke-width="1" fill="none" />
+      <ellipse cx="350" cy="350" rx="300" ry="115" stroke="rgba(25, 181, 255, 0.09)" stroke-width="1" fill="none" transform="rotate(-24 350 350)" />
+      <ellipse cx="350" cy="350" rx="300" ry="115" stroke="rgba(244, 180, 26, 0.08)" stroke-width="1" stroke-dasharray="3 10" fill="none" transform="rotate(36 350 350)" />
+      <path d="M350 118 L355 132 L369 137 L355 142 L350 156 L345 142 L331 137 L345 132 Z" fill="rgba(25, 181, 255, 0.35)" />
+    </svg>
+
+    <!-- Chòm sao kết nối mảnh ở giữa trang -->
+    <svg class="rg-ambient-svg rg-ambient-svg--constellation" viewBox="0 0 1200 600">
+      <polyline points="140,180 270,120 410,210 560,150 690,260" stroke="rgba(25, 181, 255, 0.1)" stroke-width="1" stroke-dasharray="3 7" fill="none" />
+      <circle cx="140" cy="180" r="2.5" fill="rgba(244, 180, 26, 0.45)" />
+      <circle cx="270" cy="120" r="3.5" fill="rgba(25, 181, 255, 0.5)" />
+      <circle cx="410" cy="210" r="2.5" fill="rgba(247, 231, 180, 0.4)" />
+      <circle cx="560" cy="150" r="3" fill="rgba(244, 180, 26, 0.45)" />
+      <circle cx="690" cy="260" r="2.5" fill="rgba(25, 181, 255, 0.4)" />
+    </svg>
+  </div>
+
+  <!-- Con trỏ chuột hình ngôi sao thoi nhọn (Star Diamond Cursor) -->
+  <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" class="star-cursor-svg">
+      <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#FFFFFF"/>
+      <circle cx="12" cy="12" r="2.2" fill="#19B5FF"/>
+    </svg>
+  </div>
+
+  <!-- Ticker Marquee 100vw: Đồng bộ dữ liệu Live Sky Ephemeris -->
+  <div class="gc-ticker" id="gcTicker" role="marquee" aria-label="Vị trí các hành tinh hiện tại">
+    <div class="gc-ticker__track" id="gcTickerTrack"></div>
+  </div>
+
+  <!-- Thanh điều hướng full-bleed tràn viền -->
+  <header class="rp-topbar">
+    <a href="/" class="rp-brand">
+      <span>THE ASTROLISH</span>
+    </a>
+    <nav class="rp-nav" aria-label="Điều hướng">
+      <a href="/" class="rp-nav__link">← TRẠM CHÍNH</a>
+      <a href="/ban-do-sao.html" class="rp-nav__link">☉ BẢN ĐỒ SAO</a>
+      <a href="/nghich-hanh.html" class="rp-nav__link">℞ NGHỊCH HÀNH</a>
+    </nav>
+  </header>
+
+  <main class="rp-main rg-main">
+    <!-- HEADER GIỚI THIỆU -->
+    <section class="nc-hero rp-reveal">
+      <div class="rp-kicker">
+        <span class="gc-live-dot"></span> LUẬN GIẢI THỦ CÔNG 100% · CÁ NHÂN HÓA THEO TỌA ĐỘ SINH
+      </div>
+      <h1 class="nc-title">GIẢI MÃ BẢN ĐỒ SAO CÁ NHÂN</h1>
+      <p class="rg-hero-sub">
+        Thấu hiểu sâu sắc ý nghĩa từng hành tinh, 12 nhà chiêm tinh, bài học nghiệp quả và nhận lời khuyên định hướng thiết thực cho hành trình cuộc sống của riêng bạn.
+      </p>
+    </section>
+
+    <!-- KHU VỰC 1: NỘI DUNG BẢN LUẬN GIẢI (BỎ GÓI CƠ BẢN, KHÔNG ĐỀ TÊN GÓI, BỎ PDF, 7-14 NGÀY) -->
+    <section class="rg-overview-card rp-reveal">
+      <div class="rg-overview-card__head">
+        <div class="rg-overview-card__intro">
+          <span class="rg-overview-card__kicker">✦ NỘI DUNG LUẬN GIẢI TOÀN DIỆN</span>
+          <h2 class="rg-overview-card__title">
+            <span class="rg-title-line">La Bàn Định Hướng &amp;</span>
+            <span class="rg-title-line">Giải Đáp <em>Chuyên Sâu</em></span>
+          </h2>
+          <p class="rg-overview-card__desc">
+            Dành cho người muốn hiểu sâu sắc toàn cảnh bản đồ sao của chính mình, gỡ rối những trăn trở và tìm kiếm kim chỉ nam phát triển bản thân.
+          </p>
+        </div>
+
+        <!-- Cụm hiển thị Chi Phí & Thời Gian hoàn toàn trong suốt, không khung hộp chữ nhật -->
+        <div class="rg-price-emblem">
+          <svg class="rg-price-emblem__orbit" viewBox="0 0 220 220" aria-hidden="true">
+            <circle cx="110" cy="110" r="98" stroke="rgba(25, 181, 255, 0.22)" stroke-width="1" stroke-dasharray="3 9" fill="none" />
+            <circle cx="110" cy="110" r="76" stroke="rgba(244, 180, 26, 0.25)" stroke-width="1" fill="none" />
+            <path d="M110 4 L114 14 L124 18 L114 22 L110 32 L106 22 L96 18 L106 14 Z" fill="rgba(244, 180, 26, 0.65)" />
+          </svg>
+          <span class="rg-price-emblem__kicker">✦ CHI PHÍ LUẬN GIẢI TIÊU CHUẨN</span>
+          <div class="rg-price-emblem__amount">
+            <strong class="rg-price-emblem__num">399.000</strong>
+            <span class="rg-price-emblem__unit">VNĐ</span>
+          </div>
+          <div class="rg-price-emblem__meta">
+            <span class="rg-price-emblem__dot"></span>
+            <span>Thời gian nhận kết quả: <b>7 – 14 ngày</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="rg-features-grid">
+        <div class="rg-feature-item">
+          <span class="rg-feature-item__icon">☉</span>
+          <div>
+            <h3>Toàn bộ Hành tinh &amp; 12 Nhà</h3>
+            <p>Phân tích chi tiết toàn bộ 10 thiên thể, 12 cung nhà Placidus, các Góc hợp (Aspects) và Chủ tinh (Chart Ruler) trong lá số của bạn.</p>
+          </div>
+        </div>
+
+        <div class="rg-feature-item">
+          <span class="rg-feature-item__icon">MC</span>
+          <div>
+            <h3>La bàn Sự nghiệp &amp; Tài chính</h3>
+            <p>Giải mã Đỉnh Nhà 10 (Midheaven), Nhà 2 và Nhà 6 nhằm chỉ ra tiềm năng phát triển, môi trường phù hợp và hướng đi sự nghiệp.</p>
+          </div>
+        </div>
+
+        <div class="rg-feature-item">
+          <span class="rg-feature-item__icon">☊</span>
+          <div>
+            <h3>Nghiệp quả &amp; Chữa lành nội tâm</h3>
+            <p>Khám phá điểm nút nghiệp La Hầu (North Node), Kế Đô (South Node) và Chiron cùng những lời khuyên thiết thực cho cuộc sống.</p>
+          </div>
+        </div>
+
+        <div class="rg-feature-item">
+          <span class="rg-feature-item__icon">✦</span>
+          <div>
+            <h3>Biên soạn tận tâm 7 – 14 ngày</h3>
+            <p>Mỗi bản giải mã đều được nghiên cứu và biên soạn thủ công tỉ mỉ theo đúng tọa độ ngày giờ sinh của riêng bạn.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHU VỰC 2: FORM ĐĂNG KÝ & CHỌN CHỦ ĐỀ PHỤ (+10K/CHỦ ĐỀ) -->
+    <section class="rg-form-section rp-reveal" id="journal-signup">
+      <form id="rgBookingForm" class="rg-form-layout">
+
+        <!-- Bước 1: Thông tin cá nhân & tọa độ sinh -->
+        <div class="rg-panel">
+          <div class="rg-panel__head">
+            <span class="rg-panel__step">BƯỚC 01</span>
+            <h2 class="rg-panel__title">Thông Tin &amp; Tọa Độ Sinh Của Bạn</h2>
+            <p class="rg-panel__sub">Cung cấp chính xác ngày, giờ và nơi sinh để bản đồ sao được lập đúng nhất.</p>
+          </div>
+
+          <div class="rg-fields-grid">
+            <div class="gc-field">
+              <label for="regFullName">HỌ VÀ TÊN (HOẶC BIỆT DANH)</label>
+              <input type="text" id="regFullName" placeholder="Nhập tên của bạn..." required />
+            </div>
+
+            <div class="gc-field">
+              <label for="regEmail">ĐỊA CHỈ EMAIL NHẬN KẾT QUẢ</label>
+              <input type="email" id="regEmail" placeholder="email@vi-du.com..." required />
+            </div>
+
+            <div class="gc-field">
+              <label for="regPhone">SỐ ĐIỆN THOẠI / ZALO (KHÔNG BẮT BUỘC)</label>
+              <input type="tel" id="regPhone" placeholder="Để liên hệ khi cần xác nhận thông tin..." />
+            </div>
+
+            <div class="gc-field">
+              <label for="regBirthPlace">NƠI SINH (TÌM TỈNH / THÀNH PHỐ VIỆT NAM)</label>
+              <input type="text" id="regBirthPlace" placeholder="Gõ tên tỉnh / thành phố (VD: Đà Lạt, Hà Nội, TP. Hồ Chí Minh...)" autocomplete="off" required />
+              <input type="hidden" id="regBirthLat" value="10.7769" />
+              <input type="hidden" id="regBirthLon" value="106.7009" />
+            </div>
+
+            <div class="gc-field">
+              <label for="regBirthDate">NGÀY SINH (DƯƠNG LỊCH)</label>
+              <input type="date" id="regBirthDate" required />
+            </div>
+
+            <div class="gc-field">
+              <label for="regBirthTime">GIỜ SINH CHÍNH XÁC</label>
+              <input type="time" id="regBirthTime" required />
+            </div>
+
+            <div class="gc-field rg-field-full">
+              <label for="regNote">CHIA SẺ THÊM VỀ ĐIỀU BẠN ĐANG TRĂN TRỞ (KHÔNG BẮT BUỘC)</label>
+              <input type="text" id="regNote" placeholder="VD: Đang phân vân định hướng công việc, chuyện tình cảm hoặc kế hoạch sắp tới..." />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bước 2: Chọn thêm các chủ đề phụ (+10.000 VNĐ / chủ đề) -->
+        <div class="rg-panel">
+          <div class="rg-panel__head rg-panel__head--spread">
+            <div>
+              <span class="rg-panel__step">BƯỚC 02 · TÙY CHỌN MỞ RỘNG</span>
+              <h2 class="rg-panel__title">Chọn Thêm Chủ Đề Phụ Bạn Muốn Giải Đáp</h2>
+              <p class="rg-panel__sub">Bạn có thể chọn thêm một hoặc nhiều chủ đề dưới đây. Cứ mỗi chủ đề chọn thêm là <strong class="rg-accent-gold">+10.000 VNĐ</strong>.</p>
+            </div>
+            <div class="rg-addon-counter" id="rgAddonCounter">Đã chọn: 0 chủ đề (+0 VNĐ)</div>
+          </div>
+
+          <div class="rg-addons-grid" id="rgAddonsGrid">
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="a" data-title="Cung hoàng đạo có ảnh hưởng nhiều nhất với tôi là gì?" data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">Cung hoàng đạo có ảnh hưởng nhiều nhất với tôi là gì?</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="b" data-title="Tôi có dấu hiệu là một người yêu đáng tin cậy hay không?" data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">Tôi có dấu hiệu là một người yêu đáng tin cậy hay không?</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="c" data-title="Nguyên tố trội của tôi là gì? Tôi cần làm gì để giữ sức khỏe bản thân?" data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">Nguyên tố trội của tôi là gì? Tôi cần làm gì để giữ sức khỏe bản thân?</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="d" data-title="Tôi sẽ gặp bạn đời/người yêu ở đâu?" data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">Tôi sẽ gặp bạn đời/người yêu ở đâu?</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="e" data-title="Nguy cơ &amp; nguyên nhân diễn ra cái chết của tôi" data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">Nguy cơ &amp; nguyên nhân diễn ra cái chết của tôi</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="f" data-title='Tôi đào hoa hay bị "ế"?' data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">Tôi đào hoa hay bị "ế"?</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="g" data-title="15 ngành nghề mà tôi nên theo đuổi." data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">15 ngành nghề mà tôi nên theo đuổi.</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+
+            <label class="rg-addon-card">
+              <input type="checkbox" name="addonTopic" value="h" data-title="Tài lộc" data-price="10000" />
+              <span class="rg-addon-card__check" aria-hidden="true"></span>
+              <span class="rg-addon-card__body">
+                <span class="rg-addon-card__text">Tài lộc</span>
+              </span>
+              <span class="rg-addon-card__price">+10.000đ</span>
+            </label>
+          </div>
+
+          <!-- Thanh tổng kết tạm tính & nút lập hóa đơn -->
+          <div class="rg-live-bar">
+            <div class="rg-live-bar__summary">
+              <span class="rg-live-bar__label">TỔNG CHI PHÍ TẠM TÍNH</span>
+              <strong class="rg-live-bar__total" id="rgLiveTotal">399.000 VNĐ</strong>
+              <span class="rg-live-bar__detail" id="rgLiveDetail">Luận giải bản đồ sao (399.000 VNĐ) · Chưa chọn chủ đề phụ</span>
+            </div>
+            <button type="submit" class="rg-submit-btn" id="rgSubmitBtn">
+              <span>✦ XÁC NHẬN &amp; LẬP HÓA ĐƠN ĐĂNG KÝ</span>
+              <i aria-hidden="true">→</i>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- KHU VỰC 3: TỜ HÓA ĐƠN ĐĂNG KÝ (HIỆN RA SAU KHI CHỌN XONG) -->
+    <section class="rg-invoice-section" id="rgInvoiceSection" hidden aria-live="polite">
+      <div class="rg-invoice-sheet" id="rgInvoiceSheet"></div>
+    </section>
+  </main>
+
+  <script src="/vn-locations.js"></script>
+  <script type="module" src="/dang-ky.js"></script>
+</body>
+</html>

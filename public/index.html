@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THE ASTROLISH — Trạm Phân Tích &amp; Giải Mã Bản Đồ Sao Vũ Trụ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/theme-gamecore.css" />
+</head>
+<body>
+
+  <!-- Con chuột hình ngôi sao dạng hình thoi nhọn (Star Diamond Cursor) -->
+  <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" class="star-cursor-svg">
+      <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#FFFFFF"/>
+      <circle cx="12" cy="12" r="2.2" fill="#19B5FF"/>
+    </svg>
+  </div>
+
+  <!-- Ticker Marquee 100vw: Đồng bộ dữ liệu Live Sky Ephemeris -->
+  <div class="gc-ticker" id="gcTicker" role="marquee" aria-label="Vị trí các hành tinh hiện tại">
+    <div class="gc-ticker__track" id="gcTickerTrack"></div>
+  </div>
+
+  <!-- LỚP MÀN TRANG CHỦ (Section 1 + Section 2 + Section 3): Kéo lên ở cuối trang để Reveal bảng Footer bên dưới -->
+  <div class="gc-page-curtain">
+    <!-- SECTION 1: HERO STAGE -->
+    <div class="gc-sec-hero">
+      <!-- Typography Khổng Lồ 100vw Toàn Màn Hình Nằm Sau 3 Cột (Xuyên thấu qua 2 cánh) -->
+      <div class="gc-bg-giant-text" aria-hidden="true">
+        <span class="gc-giant-line gc-giant-line--1">HÀNH TRÌNH</span>
+        <span class="gc-giant-line gc-giant-line--2">ĐANG CHỜ BẠN</span>
+        <span class="gc-giant-line gc-giant-line--3">KHÁM PHÁ</span>
+      </div>
+
+      <!-- Main Stage: 3 cột tràn viền (2 cánh hoàn toàn trong suốt) -->
+      <main class="gc-stage">
+        <!-- CỘT TRÁI (HOÀN TOÀN TRONG SUỐT): Brand, Chi tiết hành tinh chữ to rõ, Action Dock -->
+        <section class="gc-col gc-left">
+          <div class="gc-brand-box">
+            <div class="gc-brand">THE ASTROLISH</div>
+            <p class="gc-sub">Hệ thống giải mã bản đồ sao cá nhân &amp; tọa độ thiên hà bí ẩn.</p>
+          </div>
+
+          <!-- Khối thông tin hành tinh: Kích thước to rõ, nằm ngay trên 4 nút, hoàn toàn trong suốt -->
+          <div class="gc-planet-info-clean">
+            <div class="gc-clean-header-row">
+              <div class="gc-clean-glyph" id="gcCleanGlyph">☉</div>
+              <div>
+                <h2 class="gc-clean-name" id="gcCleanName">Mặt Trời</h2>
+                <div class="gc-clean-arch" id="gcCleanArch">Tâm Điểm Bản Ngã</div>
+              </div>
+            </div>
+            <div class="gc-clean-traits" id="gcCleanTraits"></div>
+          </div>
+
+          <!-- 4 Action dock icons -->
+          <nav class="gc-dock" aria-label="Hành động">
+            <button type="button" data-act="chart"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v18M3 12h18"/></svg>CHART</button>
+            <button type="button" data-act="retrogrades"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-2.34 5.66"/><polyline points="20 12 20 18 14 18"/><circle cx="12" cy="12" r="2.2"/></svg>NGHỊCH HÀNH</button>
+            <button type="button" data-act="knowledge"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>TRẠM KIẾN THỨC</button>
+            <button type="button" data-act="my-chart" id="gcMyChartDockBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.8 4.8-6 8-6s6.4 2.2 8 6"/></svg><span id="gcMyChartDockLabel">BẢN ĐỒ SAO CỦA TÔI</span></button>
+          </nav>
+        </section>
+
+        <!-- CỘT GIỮA: Hành Tinh Vector Neon Blue ở Giữa + Ô Chat Dialogue RPG Đồng Bộ -->
+        <section class="gc-col gc-center">
+          <!-- Sân khấu hành tinh chính giữa không box bao quanh -->
+          <div class="gc-hero-stage">
+            <div class="gc-hero-orb-wrap">
+              <div class="gc-hero-neon-aura"></div>
+              <img id="gcHeroImg" class="gc-hero-img" src="/planets/[Home]-Sun.png" alt="Hành tinh" draggable="false" />
+              <!-- Hành tinh 3D (Three.js) — tự ẩn ảnh PNG khi WebGL sẵn sàng -->
+              <canvas id="gcHeroCanvas" class="gc-hero-canvas" aria-label="Mô hình 3D hành tinh, kéo để xoay"></canvas>
+            </div>
+          </div>
+
+          <!-- Ô Chat RPG phía dưới đồng bộ trực tiếp với hành tinh đang hiển thị -->
+          <div class="gc-dialog" id="gcDialog">
+            <div class="gc-dialog__header">
+              <span class="gc-dialog__name" id="gcDialogName">MẶT TRỜI · BẢN NGÃ</span>
+              <span class="gc-dialog__coord" id="gcDialogCoord">24°16' Bọ Cạp</span>
+            </div>
+            <div class="gc-dialog__text" id="gcDialogText"></div>
+            <button class="gc-dialog__next" id="gcDialogNext" type="button" title="Chuyển thông điệp kế tiếp">▼ TIẾP</button>
+          </div>
+        </section>
+
+        <!-- CỘT PHẢI (HOÀN TOÀN TRONG SUỐT): Trạm Tri Thức Thiên Văn trên cùng + Glyphs bên dưới -->
+        <section class="gc-col gc-right">
+          <!-- BẢNG TRẠM TRI THỨC THIÊN VĂN (Trong suốt hoàn toàn) -->
+          <div class="gc-live-stream-container">
+            <div class="gc-live-header">
+              <span class="gc-live-badge"><span class="gc-live-dot"></span> TRẠM TRI THỨC THIÊN VĂN</span>
+              <span class="gc-live-title" id="gcLivePlanetTitle">☉ MẶT TRỜI</span>
+            </div>
+            <div class="gc-live-feed" id="gcLiveFeed" aria-live="polite">
+              <!-- Các thẻ tri thức thiên văn sẽ tự động xuất hiện và trôi nhẹ nhàng tại đây -->
+            </div>
+          </div>
+
+          <div class="gc-right-bottom">
+            <div class="gc-glyphs-bar" id="gcGlyphs"></div>
+            <button class="gc-btn gc-secondary" id="gcSecondary" type="button">✦ NHẬP NGÀY SINH CÁ NHÂN</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- SECTION 2: CÂU QUOTE BẢN ĐỒ SAO VỚI HIỆU ỨNG APPEAR TEXT TRÀN VIỀN -->
+    <section class="gc-sec-quote" id="gcSecQuote" aria-label="Thông điệp bản đồ sao">
+      <!-- Vector vòng quỹ đạo thiên văn phía sau -->
+      <svg class="gc-quote-vector" viewBox="0 0 800 800" aria-hidden="true">
+        <circle cx="400" cy="400" r="340" stroke="rgba(25, 181, 255, 0.14)" stroke-width="1" stroke-dasharray="4 10" fill="none" />
+        <circle cx="400" cy="400" r="245" stroke="rgba(244, 180, 26, 0.16)" stroke-width="1" fill="none" />
+        <line x1="60" y1="400" x2="740" y2="400" stroke="rgba(25, 181, 255, 0.08)" stroke-width="1" />
+        <line x1="400" y1="60" x2="400" y2="740" stroke="rgba(25, 181, 255, 0.08)" stroke-width="1" />
+        <path d="M400 32 L407 52 L428 59 L407 66 L400 86 L393 66 L372 59 L393 52 Z" fill="rgba(244, 180, 26, 0.45)" />
+      </svg>
+
+      <div class="gc-quote-inner">
+        <div class="gc-quote-kicker">
+          <span class="gc-star-bullet">✦</span>
+          <span>BẢN GIAO HƯỞNG TỌA ĐỘ HOÀNG ĐẠO</span>
+          <span class="gc-star-bullet">✦</span>
+        </div>
+
+        <blockquote
+          class="gc-appear-quote"
+          id="gcAppearQuote"
+          data-quote="Bản đồ sao không định đoạt số phận — nó là tấm gương phản chiếu bầu trời ngay khoảnh khắc bạn chào đời, nơi mỗi hành tinh cất giữ một mảnh ghép nguyên bản của linh hồn bạn."
+          data-highlights="tấm,gương,phản,chiếu,bầu,trời,khoảnh,khắc,bạn,chào,đời,,mảnh,ghép,nguyên,bản"
+        >
+          Bản đồ sao không định đoạt số phận — nó là tấm gương phản chiếu bầu trời ngay khoảnh khắc bạn chào đời, nơi mỗi hành tinh cất giữ một mảnh ghép nguyên bản của linh hồn bạn.
+        </blockquote>
+      </div>
+    </section>
+
+    <!-- CÁC CÂU HỎI GỢI MỞ ĐỂ CALL TO ACTION (TRÀN VIỀN) -->
+    <section class="gc-sec-prompts" id="gcSecPrompts" aria-label="Khám phá bản đồ sao">
+      <div class="gc-prompts-head">
+        <div class="gc-prompts-head__left">
+          <div>
+            <div class="gc-prompts-kicker">✦ Tín Hiệu Gợi Mở Từ Vũ Trụ</div>
+            <h2 class="gc-prompts-title">Những Câu Hỏi Đang Chờ Bạn <em>Giải Mã</em></h2>
+          </div>
+        </div>
+        <p class="gc-prompts-sub">
+          Mỗi câu hỏi là một cánh cổng dẫn vào bản đồ sao cá nhân. Chọn câu hỏi chạm đến bạn nhất để bắt đầu tra cứu tọa độ sinh.
+        </p>
+      </div>
+
+      <div class="gc-prompts-grid">
+        <!-- Câu hỏi 1 -->
+        <article class="gc-prompt-card" data-prompt-act="chart" tabindex="0" role="button">
+          <div class="gc-prompt-card__top">
+            <span class="gc-prompt-card__num">BỘ BA CỐT LÕI</span>
+            <svg class="gc-prompt-card__vec" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="16" r="12" />
+              <circle cx="16" cy="16" r="4" />
+            </svg>
+          </div>
+          <h3 class="gc-prompt-card__question">
+            “Vì sao bạn mang cung Mặt Trời này nhưng thế giới nội tâm và ánh nhìn đầu tiên của người khác về bạn lại hoàn toàn khác biệt?”
+          </h3>
+          <p class="gc-prompt-card__desc">
+            Khám phá sự kết hợp giữa Mặt Trời (Bản ngã), Mặt Trăng (Phản xạ cảm xúc) và Cung Mọc Ascendant (Lớp áo năng lượng với thế giới).
+          </p>
+          <div class="gc-prompt-card__cta">
+            <span>GIẢI MÃ SUN · MOON · RISING</span>
+            <i aria-hidden="true">→</i>
+          </div>
+        </article>
+
+        <!-- Câu hỏi 2 -->
+        <article class="gc-prompt-card is-highlight" data-prompt-act="chart" tabindex="0" role="button">
+          <div class="gc-prompt-card__top">
+            <span class="gc-prompt-card__num">12 ĐỈNH NHÀ PLACIDUS</span>
+            <svg class="gc-prompt-card__vec" viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="16" cy="16" r="13" />
+              <path d="M16 3v26M3 16h26M6.8 6.8l18.4 18.4M25.2 6.8L6.8 25.2" />
+            </svg>
+          </div>
+          <h3 class="gc-prompt-card__question">
+            “Lĩnh vực nào trong cuộc sống — sự nghiệp, tình yêu hay tài chính — đang tập trung nhiều năng lượng hành tinh nhất lúc bạn sinh ra?”
+          </h3>
+          <p class="gc-prompt-card__desc">
+            Định vị chính xác 10 hành tinh nằm ở Ngôi Nhà nào theo kinh độ, vĩ độ và múi giờ sinh thông qua thuật toán Swiss Ephemeris.
+          </p>
+          <div class="gc-prompt-card__cta">
+            <span>LẬP BẢN ĐỒ 12 NHÀ CHIÊM TINH</span>
+            <i aria-hidden="true">→</i>
+          </div>
+        </article>
+
+        <!-- Câu hỏi 3 -->
+        <article class="gc-prompt-card" data-prompt-act="retrogrades" tabindex="0" role="button">
+          <div class="gc-prompt-card__top">
+            <span class="gc-prompt-card__num">NHỊP ĐIỆU NGHỊCH HÀNH</span>
+            <svg class="gc-prompt-card__vec" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M26 16a10 10 0 1 0-3 7.1" />
+              <polyline points="26 16 26 23 19 23" />
+              <circle cx="16" cy="16" r="3" />
+            </svg>
+          </div>
+          <h3 class="gc-prompt-card__question">
+            “Hành tinh nào đang đi lùi trên bầu trời hôm nay và chu kỳ 12 tháng tới sẽ mở ra những khoảng lặng tái cấu trúc nào?”
+          </h3>
+          <p class="gc-prompt-card__desc">
+            Theo dõi trực tiếp các hành tinh đang nghịch hành, lịch đếm ngược 6 tháng tới và biểu đồ Timeline 12 tháng tự động cập nhật.
+          </p>
+          <div class="gc-prompt-card__cta">
+            <span>XEM TRANG CHU KỲ NGHỊCH HÀNH</span>
+            <i aria-hidden="true">→</i>
+          </div>
+        </article>
+      </div>
+
+      <!-- Dải Banner Call To Action Tràn Viền -->
+      <div class="gc-cta-banner">
+        <div class="gc-cta-banner__text">
+          <span class="gc-cta-banner__tag">✦ SẴN SÀNG MỞ KHÓA TỌA ĐỘ VŨ TRỤ CỦA RIÊNG BẠN?</span>
+          <h3>Chỉ cần ngày, giờ và nơi sinh để giải mã toàn bộ Bản Đồ Sao Placidus.</h3>
+        </div>
+        <button type="button" class="gc-cta-banner__btn" data-prompt-act="chart">
+          <span>✦ GIẢI MÃ BẢN ĐỒ SAO CÁ NHÂN</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- BẢNG FOOTER RIÊNG BIỆT (LAYER NẰM DƯỚI LAYER CURTAIN, ĐƯỢC KÉO MỞ RA KHI SCROLL DOWN) -->
+  <footer class="gc-reveal-footer" id="gcRevealFooter" aria-label="Thông tin chân trang The Astrolish">
+    <div class="gc-footer-panel" id="gcFooterPanel">
+      <div class="gc-footer-top">
+        <div class="gc-footer-group gc-footer-group--nav">
+          <span class="gc-footer-group__title">ĐIỀU HƯỚNG THIÊN HÀ</span>
+          <div class="gc-footer-nav-row">
+            <a href="/" class="gc-footer-link">☉ Trạm Chính</a>
+            <a href="/nghich-hanh.html" class="gc-footer-link">℞ Chu Kỳ Nghịch Hành</a>
+            <button type="button" class="gc-footer-link" data-prompt-act="chart">✦ Tra Cứu Bản Đồ Sao</button>
+            <a href="/dang-ky.html" class="gc-footer-link">★ Đăng Ký Giải Mã</a>
+          </div>
+        </div>
+
+        <div class="gc-footer-group gc-footer-group--specs">
+          <span class="gc-footer-group__title">HỆ THỐNG THIÊN VĂN</span>
+          <div class="gc-footer-specs-row">
+            <span class="gc-footer-meta">Tropical Western</span>
+            <span class="gc-footer-sep">·</span>
+            <span class="gc-footer-meta">Placidus 12 Houses</span>
+            <span class="gc-footer-sep">·</span>
+            <span class="gc-footer-meta">Swiss Ephemeris WASM</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="gc-footer-giant-word" aria-hidden="true">
+        <span>T</span><span>H</span><span>E</span><span class="is-space">&nbsp;</span><span>A</span><span>S</span><span>T</span><span>R</span><span>O</span><span>L</span><span>I</span><span>S</span><span>H</span>
+      </div>
+
+      <div class="gc-footer-bottom">
+        <span>© 2026 THE ASTROLISH</span>
+        <span>ALL RIGHTS RESERVED</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal tính toán Bản Đồ Sao (Bảo toàn 100% ID input & logic app.js) -->
+  <div class="gc-modal" id="gcModal" aria-hidden="true">
+    <div class="gc-modal__box">
+      <button class="gc-modal__close" id="gcModalClose" type="button" aria-label="Đóng">✕</button>
+      <h2>Giải mã bản đồ sao cá nhân</h2>
+      <p class="lead">Nhập ngày giờ và nơi sinh chính xác để mở khóa bản đồ sao vũ trụ của bạn.</p>
+      <div id="calcStageWrapper">
+        <form id="natalChartForm">
+          <div class="gc-field">
+            <label for="inputName">HỌ VÀ TÊN (HOẶC BIỆT DANH)</label>
+            <input type="text" id="inputName" placeholder="Gõ tên bạn tại đây..." required value="Khách Lữ Hành Vũ Trụ" />
+          </div>
+          <div class="gc-row2">
+            <div class="gc-field">
+              <label for="inputGender">DANH XƯNG</label>
+              <select id="inputGender">
+                <option value="female" selected>Nữ (She/Her)</option>
+                <option value="male">Nam (He/Him)</option>
+                <option value="other">Khác (They/Them)</option>
+              </select>
+            </div>
+            <div class="gc-field">
+              <label for="inputDay">NGÀY SINH (DƯƠNG LỊCH)</label>
+              <input type="number" id="inputDay" min="1" max="31" value="15" required />
+            </div>
+          </div>
+          <div class="gc-row2">
+            <div class="gc-field">
+              <label for="inputMonth">THÁNG SINH</label>
+              <select id="inputMonth" required>
+                <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option><option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option><option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option><option value="10" selected>Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+              </select>
+            </div>
+            <div class="gc-field">
+              <label for="inputYear">NĂM SINH</label>
+              <input type="number" id="inputYear" min="1920" max="2030" value="1998" required />
+            </div>
+          </div>
+          <div class="gc-row2">
+            <div class="gc-field">
+              <label for="inputHour">GIỜ SINH (0 - 23H)</label>
+              <input type="number" id="inputHour" min="0" max="23" value="14" required />
+            </div>
+            <div class="gc-field">
+              <label for="inputMinute">PHÚT SINH (0 - 59P)</label>
+              <input type="number" id="inputMinute" min="0" max="59" value="30" required />
+            </div>
+          </div>
+          <div class="gc-field">
+            <label for="inputPresetPlace">NƠI SINH (TỈNH / THÀNH PHỐ)</label>
+            <select id="inputPresetPlace">
+              <option value="10.7769,106.7009,TP. Hồ Chí Minh" selected>TP. Hồ Chí Minh (10°47'B, 106°42'Đ)</option>
+              <option value="21.0285,105.8542,Hà Nội">Hà Nội (21°02'B, 105°51'Đ)</option>
+              <option value="16.0544,108.2022,Đà Nẵng">Đà Nẵng (16°03'B, 108°12'Đ)</option>
+              <option value="10.0452,105.7469,Cần Thơ">Cần Thơ (10°03'B, 105°45'Đ)</option>
+              <option value="20.8449,106.6881,Hải Phòng">Hải Phòng (20°51'B, 106°41'Đ)</option>
+              <option value="11.9404,108.4583,Đà Lạt">Đà Lạt (11°56'B, 108°27'Đ)</option>
+              <option value="12.2388,109.1967,Nha Trang">Nha Trang (12°14'B, 109°12'Đ)</option>
+              <option value="16.4637,107.5909,Huế">Huế (16°28'B, 107°35'Đ)</option>
+              <option value="custom">Tự nhập tọa độ khác...</option>
+            </select>
+          </div>
+          <input type="hidden" id="inputPlaceName" name="placeName" value="TP. Hồ Chí Minh, Việt Nam" />
+          <input type="hidden" id="inputLatitude" name="latitude" value="10.7769" />
+          <input type="hidden" id="inputLongitude" name="longitude" value="106.7009" />
+          <input type="hidden" id="inputTimezone" name="timezone" value="7" />
+
+          <!-- Tùy chọn lưu lại thông tin sinh vào tài khoản -->
+          <label class="gc-save-chart-opt" for="inputSaveProfile">
+            <input type="checkbox" id="inputSaveProfile" />
+            <span class="gc-save-chart-opt__box" aria-hidden="true"></span>
+            <span class="gc-save-chart-opt__text">
+              Lưu lại thông tin ngày giờ &amp; nơi sinh vào <strong>Bản đồ sao của tôi</strong>
+              <small id="gcSaveProfileHint">(Nếu chưa đăng nhập, hệ thống sẽ mở bước tạo tài khoản để lưu trữ dữ liệu sinh)</small>
+            </span>
+          </label>
+
+          <button type="submit" class="gc-cta" id="btnCalculateChart"><span>✦ TRA CỨU BẢN ĐỒ SAO ✦</span></button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal "Bản Đồ Sao Của Tôi" (Cổng Đăng Nhập / Tạo Tài Khoản cho Khách Hàng & Admin) -->
+  <div class="gc-modal" id="gcAccountModal" aria-hidden="true">
+    <div class="gc-modal__box gc-account-modal__box">
+      <button class="gc-modal__close" id="gcAccountModalClose" type="button" aria-label="Đóng">✕</button>
+
+      <!-- Khung thông báo khi khách hàng chọn lưu dữ liệu sinh lúc tạo bản đồ sao -->
+      <div class="gc-acc-pending-banner" id="gcAccPendingBanner" hidden>
+        ✦ Bạn đã chọn lưu thông tin sinh. Vui lòng <strong>Tạo tài khoản</strong> (hoặc Đăng nhập) dưới đây để hệ thống lưu trữ và mở ngay Bản đồ sao của bạn.
+      </div>
+
+      <!-- VIEW 1: CHƯA ĐĂNG NHẬP (TABS ĐĂNG NHẬP / TẠO TÀI KHOẢN) -->
+      <div id="gcAccGuestView">
+        <h2>Bản đồ sao của tôi</h2>
+        <p class="lead">Đăng nhập để xem và quản lý bản đồ sao của bạn.</p>
+
+        <div class="gc-acc-tabs" role="tablist">
+          <button type="button" class="gc-acc-tab is-active" data-acc-tab="login">ĐĂNG NHẬP</button>
+          <button type="button" class="gc-acc-tab" data-acc-tab="register">TẠO TÀI KHOẢN MỚI</button>
+        </div>
+
+        <div class="gc-acc-msg" id="gcAccMessage" hidden></div>
+
+        <!-- Form Đăng Nhập (Dùng chung cho Khách hàng & Admin) -->
+        <form id="gcLoginForm" class="gc-acc-form">
+          <div class="gc-field">
+            <label for="accLoginId">EMAIL HOẶC TÊN ĐĂNG NHẬP (ADMIN / KHÁCH HÀNG)</label>
+            <input type="text" id="accLoginId" placeholder="Nhập email của bạn (hoặc 'admin' cho quản trị viên)..." required />
+          </div>
+          <div class="gc-field">
+            <label for="accLoginPass">MẬT KHẨU</label>
+            <input type="password" id="accLoginPass" placeholder="Nhập mật khẩu..." required />
+          </div>
+          <button type="submit" class="gc-cta"><span>✦ ĐĂNG NHẬP VÀO HỆ THỐNG</span></button>
+        </form>
+
+        <!-- Form Tạo Tài Khoản Khách Hàng Để Lưu Dữ Liệu Sinh -->
+        <form id="gcRegisterForm" class="gc-acc-form" hidden>
+          <div class="gc-field">
+            <label for="accRegName">HỌ VÀ TÊN CỦA BẠN</label>
+            <input type="text" id="accRegName" placeholder="Nhập họ và tên..." required />
+          </div>
+          <div class="gc-field">
+            <label for="accRegEmail">EMAIL ĐĂNG KÝ TÀI KHOẢN</label>
+            <input type="email" id="accRegEmail" placeholder="email@vi-du.com..." required />
+          </div>
+          <div class="gc-row2">
+            <div class="gc-field">
+              <label for="accRegPass">MẬT KHẨU TÀI KHOẢN</label>
+              <input type="password" id="accRegPass" placeholder="Tối thiểu 6 ký tự..." minlength="4" required />
+            </div>
+            <div class="gc-field">
+              <label for="accRegPassConfirm">NHẬP LẠI MẬT KHẨU</label>
+              <input type="password" id="accRegPassConfirm" placeholder="Xác nhận mật khẩu..." minlength="4" required />
+            </div>
+          </div>
+          <button type="submit" class="gc-cta"><span>✦ TẠO TÀI KHOẢN &amp; LƯU DỮ LIỆU SINH</span></button>
+        </form>
+      </div>
+
+      <!-- VIEW 2: ĐÃ ĐĂNG NHẬP (BẢNG HỒ SƠ KHÁCH HÀNG HOẶC BẢNG QUẢN TRỊ ADMIN) -->
+      <div id="gcAccUserView" hidden>
+        <div class="gc-acc-user-header">
+          <div>
+            <span class="gc-acc-role-badge" id="gcAccRoleBadge">KHÁCH HÀNG</span>
+            <h2 id="gcAccWelcomeName">BẢN ĐỒ SAO CỦA TÔI</h2>
+            <p class="gc-acc-user-email" id="gcAccUserEmail"></p>
+          </div>
+          <div class="gc-acc-user-actions">
+            <button type="button" class="gc-acc-action-btn is-gold" id="gcAccNewChartBtn">+ LẬP &amp; LƯU LÁ SỐ MỚI</button>
+            <button type="button" class="gc-acc-action-btn" id="gcAccLogoutBtn">ĐĂNG XUẤT</button>
+          </div>
+        </div>
+
+        <!-- Danh sách lá số của tôi (Khách hàng) hoặc Toàn bộ hồ sơ khách hàng (Admin) -->
+        <div class="gc-acc-saved-list" id="gcAccSavedList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/firebase-config.js"></script>
+  <script src="/vn-locations.js"></script>
+  <script src="/gamecore.js"></script>
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/planets-3d/planet-viewer.js"></script>
+</body>
+</html>

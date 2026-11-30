@@ -1,0 +1,11 @@
+node_modules/
+.firebase/
+.agents/
+AGENTS.md
+skills-lock.json
+firebase-debug.log
+firebase-debug.*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db

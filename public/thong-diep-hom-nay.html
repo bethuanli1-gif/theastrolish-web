@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thông Điệp Hôm Nay — THE ASTROLISH</title>
+  <meta name="description" content="Khám phá The Big Three và dấu chân các hành tinh hôm nay trên bầu trời thời gian thực cùng The Astrolish." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/theme-celestial.css" />
+  <link rel="stylesheet" href="/theme-flat.css" />
+</head>
+<body>
+
+
+
+
+  <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" class="star-cursor-svg">
+      <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#FFFFFF"/>
+      <circle cx="12" cy="12" r="2" fill="#BFE0FF"/>
+    </svg>
+  </div>
+
+  <!-- Sidebar Header -->
+  <header class="site-header">
+    <div class="header-bar">
+      <a href="/index.html" class="brand-stamp-logo" aria-label="The Astrolish Trang Chủ" title="The Astrolish - Về Trang Chủ" style="text-decoration: none; font-family: 'DFVN Tan Mon Cheri', serif; font-size: 1.25rem; letter-spacing: 0.12em; color: var(--forest-green);">
+        <span>THE ASTROLISH</span>
+      </a>
+
+      <nav class="bookmark-tabs-nav" aria-label="Điều hướng các trang">
+        <a href="/index.html" class="bookmark-tab" data-nav="home">
+          <span>◈ TRANG CHỦ</span>
+        </a>
+        <a href="/thong-diep-hom-nay.html" class="bookmark-tab is-active" data-nav="thong-diep">
+          <span>✦ THÔNG ĐIỆP HÔM NAY</span>
+        </a>
+        <a href="/tram-kien-thuc.html" class="bookmark-tab" data-nav="kien-thuc">
+          <span>⌬ TRẠM KIẾN THỨC</span>
+        </a>
+        <a href="/dang-ky.html" class="bookmark-tab" data-nav="dang-ky">
+          <span>★ ĐĂNG KÝ</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Layout Dọc -->
+  <main class="vertical-page-main">
+    
+    <!-- PHẦN 1: THE BIG THREE (BỘ BA CHIÊM TINH CỐT LÕI) -->
+    <section class="polaroids-showcase-section" style="margin-top: 1rem; margin-bottom: 4rem;">
+      <div class="section-header" style="text-align: center; max-width: 800px; margin: 0 auto 2.5rem;">
+        <span class="section-header__kicker">✦ THE BIG THREE · BỘ BA CHIÊM TINH CỐT LÕI ✦</span>
+        <h1 class="section-header__title" style="font-size: 2.5rem;">Ba Mảnh Ghép Định Hình Nên <em>Bản Ngã</em></h1>
+        <p class="section-header__desc" style="max-width: 650px; margin: 0.5rem auto 0;">
+          Trong chiêm tinh phương Tây, bạn là bản hòa ca của cả 12 chòm sao, nhưng ba điểm tựa quan trọng nhất luôn bắt đầu từ Mặt Trời, Mặt Trăng và Điểm Mọc.
+        </p>
+      </div>
+
+      <div class="polaroid-trio-grid">
+        <!-- Polaroid 1: Sun Sign -->
+        <article class="scrapbook-polaroid-card">
+          <div class="polaroid-img-frame">
+            <img src="/planets/[Home]-Sun.png" alt="Mặt Trời - Cung Mặt Trời The Astrolish" />
+          </div>
+          <div class="polaroid-caption">
+            <span class="polaroid-badge-tape">BẢN NGÃ CỐT LÕI · ☉</span>
+            <h3>Cung Mặt Trời <em>(Sun Sign)</em></h3>
+            <p>Đại diện cho ý chí sống, ngọn lửa đam mê, cái tôi chân thực và con đường bạn muốn tỏa sáng rực rỡ nhất trong kiếp sống này.</p>
+            <span class="polaroid-hand-note">“Who you are becoming”</span>
+          </div>
+        </article>
+
+        <!-- Polaroid 2: Moon Sign -->
+        <article class="scrapbook-polaroid-card">
+          <div class="polaroid-img-frame">
+            <img src="/planets/[Home]-Moon.png" alt="Mặt Trăng - Cung Mặt Trăng" />
+          </div>
+          <div class="polaroid-caption">
+            <span class="polaroid-badge-tape">THẾ GIỚI CẢM XÚC · ☽</span>
+            <h3>Cung Mặt Trăng <em>(Moon Sign)</em></h3>
+            <p>Nơi cư ngụ của đứa trẻ bên trong, cách bạn phản ứng trong vô thức, nhu cầu an toàn tinh thần và ngôn ngữ thầm kín của trái tim.</p>
+            <span class="polaroid-hand-note">“Who you are in the quiet night”</span>
+          </div>
+        </article>
+
+        <!-- Polaroid 3: Rising Sign -->
+        <article class="scrapbook-polaroid-card">
+          <div class="polaroid-img-frame">
+            <img src="/planets/[Home]-Jupiter.png" alt="Sao Mộc - Cung Mọc Ascendant" />
+          </div>
+          <div class="polaroid-caption">
+            <span class="polaroid-badge-tape">CHIẾC ÁO KHOÁC VỚI THẾ GIỚI · AC</span>
+            <h3>Cung Mọc <em>(Rising / Ascendant)</em></h3>
+            <p>Cánh cổng đầu tiên chào đời, ấn tượng ban đầu bạn để lại trong mắt mọi người và lăng kính bạn dùng để bước ra khám phá thế giới.</p>
+            <span class="polaroid-hand-note">“The dawn of your journey”</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- PHẦN 2: LƯU BÚT HÔM NAY · DỰ BÁO 4 NGUYÊN TỐ -->
+    <section class="daily-horoscopes-container" style="margin-bottom: 5rem;">
+      <div style="text-align: center; margin-bottom: 2rem;">
+        <span class="sub-script" style="color: var(--forest-green); font-weight: bold; font-size: 0.95rem;">
+          ✦ LƯU BÚT HÔM NAY · DỰ BÁO 4 NGUYÊN TỐ ✦
+        </span>
+        <h2 style="font-family: var(--font-heading); font-size: 2.2rem; color: var(--forest-green); margin-top: 0.3rem;">
+          Thông Điệp Năng Lượng Cho <em>Từng Nhóm Cung</em>
+        </h2>
+      </div>
+
+      <div class="daily-horoscopes-row">
+        <!-- Thẻ Lửa -->
+        <div class="horoscope-snapshot-card">
+          <div class="horoscope-element-title">
+            <span>🔥 Nhóm Lửa</span>
+            <span style="font-size: 0.8rem; color: var(--mauve-orchid);">Sáng tạo</span>
+          </div>
+          <p class="horoscope-element-signs">Bạch Dương · Sư Tử · Nhân Mã</p>
+          <p class="horoscope-msg">
+            Nguồn cảm hứng đang cuộn trào. Hãy bắt đầu một dự án mới mà bạn từng chần chừ, năng lượng hành động sẽ dẫn đường cho bạn.
+          </p>
+        </div>
+
+        <!-- Thẻ Đất -->
+        <div class="horoscope-snapshot-card">
+          <div class="horoscope-element-title">
+            <span>🌱 Nhóm Đất</span>
+            <span style="font-size: 0.8rem; color: var(--forest-green);">Bền bỉ</span>
+          </div>
+          <p class="horoscope-element-signs">Kim Ngưu · Xử Nữ · Ma Kết</p>
+          <p class="horoscope-msg">
+            Thời điểm lý tưởng để sắp xếp lại góc làm việc, cân bằng chế độ dinh dưỡng và tận hưởng niềm vui từ những thói quen giản dị.
+          </p>
+        </div>
+
+        <!-- Thẻ Khí -->
+        <div class="horoscope-snapshot-card">
+          <div class="horoscope-element-title">
+            <span>💨 Nhóm Khí</span>
+            <span style="font-size: 0.8rem; color: var(--mauve-orchid);">Kết nối</span>
+          </div>
+          <p class="horoscope-element-signs">Song Tử · Thiên Bình · Bảo Bình</p>
+          <p class="horoscope-msg">
+            Một cuộc trò chuyện tình cờ có thể mở ra nút thắt tư duy bấy lâu. Hãy chủ động lắng nghe và chia sẻ góc nhìn cởi mở.
+          </p>
+        </div>
+
+        <!-- Thẻ Nước -->
+        <div class="horoscope-snapshot-card">
+          <div class="horoscope-element-title">
+            <span>💧 Nhóm Nước</span>
+            <span style="font-size: 0.8rem; color: var(--forest-green);">Trực giác</span>
+          </div>
+          <p class="horoscope-element-signs">Cự Giải · Bọ Cạp · Song Ngư</p>
+          <p class="horoscope-msg">
+            Hãy dành một khoảng lặng buổi tối để viết nhật ký hoặc nghe nhạc êm dịu, trực giác sẽ gửi đến bạn câu trả lời sáng rõ nhất.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PHẦN 3: SKY DIARY CANVAS (HÀNH TINH HÔM NAY) -->
+    <section class="sky-diary-section" id="planets-today" style="margin-bottom: 5rem;">
+      <div class="sky-diary-header" style="text-align: center; margin-bottom: 2.2rem;">
+        <span class="sky-diary-kicker">✦ SKY DIARY CANVAS · BẢN ĐỒ THIÊN CẦU HIỆN TẠI ✦</span>
+        <h2 class="sky-diary-title" style="font-size: 2.3rem;">Dấu Chân Các Hành Tinh <em>Hôm Nay</em></h2>
+        <p class="sky-diary-desc" style="max-width: 700px; margin: 0.4rem auto 0;">
+          Nhấp chuột vào từng hành tinh để lật mở thẻ ghi chép chi tiết về vị trí, độ phút, thông điệp transit và trạng thái nghịch hành trên bầu trời thời điểm này.
+        </p>
+      </div>
+
+      <!-- Lưới Các Hành Tinh Thực Tế -->
+      <div class="planets-interactive-canvas" id="planetsGrid">
+        <!-- 1. Mặt Trời (Sun) -->
+        <div class="planet-track-item is-selected" data-planet="sun" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Sun.png" alt="Mặt Trời Sun" />
+          </div>
+          <h4 class="planet-track-name">☉ Mặt Trời (Sun)</h4>
+          <p class="planet-track-pos" id="pos-sun">Đang tính toán...</p>
+        </div>
+
+        <!-- 2. Mặt Trăng -->
+        <div class="planet-track-item" data-planet="moon" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Earth.png" alt="Mặt Trăng Moon" />
+          </div>
+          <h4 class="planet-track-name">☽ Mặt Trăng (Moon)</h4>
+          <p class="planet-track-pos" id="pos-moon">Đang tính toán...</p>
+        </div>
+
+        <!-- 3. Sao Thủy -->
+        <div class="planet-track-item" data-planet="mercury" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Mercury.png" alt="Sao Thủy Mercury" />
+          </div>
+          <h4 class="planet-track-name">☿ Sao Thủy (Mercury)</h4>
+          <p class="planet-track-pos" id="pos-mercury">Đang tính toán...</p>
+        </div>
+
+        <!-- 4. Sao Kim -->
+        <div class="planet-track-item" data-planet="venus" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Venus.png" alt="Sao Kim Venus" />
+          </div>
+          <h4 class="planet-track-name">♀ Sao Kim (Venus)</h4>
+          <p class="planet-track-pos" id="pos-venus">Đang tính toán...</p>
+        </div>
+
+        <!-- 5. Sao Hỏa -->
+        <div class="planet-track-item" data-planet="mars" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-MARS.png" alt="Sao Hỏa Mars" />
+          </div>
+          <h4 class="planet-track-name">♂ Sao Hỏa (Mars)</h4>
+          <p class="planet-track-pos" id="pos-mars">Đang tính toán...</p>
+        </div>
+
+        <!-- 6. Sao Mộc -->
+        <div class="planet-track-item" data-planet="jupiter" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Jupiter.png" alt="Sao Mộc Jupiter" />
+          </div>
+          <h4 class="planet-track-name">♃ Sao Mộc (Jupiter)</h4>
+          <p class="planet-track-pos" id="pos-jupiter">Đang tính toán...</p>
+        </div>
+
+        <!-- 7. Sao Thổ -->
+        <div class="planet-track-item" data-planet="saturn" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Saturn.png" alt="Sao Thổ Saturn" />
+          </div>
+          <h4 class="planet-track-name">♄ Sao Thổ (Saturn)</h4>
+          <p class="planet-track-pos" id="pos-saturn">Đang tính toán...</p>
+        </div>
+
+        <!-- 8. Sao Thiên Vương -->
+        <div class="planet-track-item" data-planet="uranus" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Uranus.png" alt="Sao Thiên Vương Uranus" />
+          </div>
+          <h4 class="planet-track-name">♅ Sao Thiên Vương</h4>
+          <p class="planet-track-pos" id="pos-uranus">Đang tính toán...</p>
+        </div>
+
+        <!-- 9. Sao Hải Vương -->
+        <div class="planet-track-item" data-planet="neptune" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Neptune.png" alt="Sao Hải Vương Neptune" />
+          </div>
+          <h4 class="planet-track-name">♆ Sao Hải Vương</h4>
+          <p class="planet-track-pos" id="pos-neptune">Đang tính toán...</p>
+        </div>
+
+        <!-- 10. Sao Diêm Vương -->
+        <div class="planet-track-item" data-planet="pluto" role="button" tabindex="0">
+          <div class="planet-track-thumb">
+            <img src="/planets/[Home]-Pluto.png" alt="Sao Diêm Vương Pluto" />
+          </div>
+          <h4 class="planet-track-name">♇ Sao Diêm Vương</h4>
+          <p class="planet-track-pos" id="pos-pluto">Đang tính toán...</p>
+        </div>
+      </div>
+
+      <!-- Thẻ Chỉ Mục Dán Băng Dính Chi Tiết Hành Tinh -->
+      <div class="planet-detail-index-card is-visible" id="planetDetailCard" style="max-width: 900px; margin: 2rem auto;">
+        <div class="detail-card-tape-left"></div>
+        <div class="detail-card-tape-right"></div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+          <div>
+            <span class="sub-script" style="color: var(--forest-green); font-size: 0.85rem; font-weight: bold;">
+              ✦ BẢN GHI NHẬT KÝ THIÊN VĂN ✦
+            </span>
+            <h3 id="cardPlanetTitle" style="font-family: var(--font-heading); font-size: 1.75rem; color: var(--forest-green); margin-top: 0.2rem;">
+              ☉ Mặt Trời (Sun) · Ánh Sáng Trung Tâm
+            </h3>
+          </div>
+          <div id="cardRetroBadge">
+            <span style="display: inline-block; padding: 0.25rem 0.75rem; background: #e8f5e9; color: #2e7d32; border-radius: 12px; font-size: 0.8rem; font-weight: 600;">
+              Thuận Hành (Direct)
+            </span>
+          </div>
+        </div>
+
+        <div style="background: var(--forest-green-light); border: 1px dashed rgba(37,78,53,0.25); border-radius: 12px; padding: 1.1rem 1.3rem; margin-bottom: 1.2rem;">
+          <p style="font-size: 0.95rem; color: var(--ink); line-height: 1.6;" id="cardPlanetPosDesc">
+            Hiện đang di chuyển qua tọa độ thiên đỉnh, soi rọi sự tập trung, năng lượng chủ đạo và cách bạn thể hiện bản thân ra với thế giới bên ngoài.
+          </p>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; font-size: 0.9rem;">
+          <div>
+            <strong style="color: var(--mauve-orchid); display: block; margin-bottom: 0.2rem;">✦ Từ khóa năng lượng:</strong>
+            <p id="cardPlanetKeywords" style="color: var(--ink);">Sức sống, Ý chí, Tự biểu đạt, Định hướng tương lai.</p>
+          </div>
+          <div>
+            <strong style="color: var(--mauve-orchid); display: block; margin-bottom: 0.2rem;">✦ Lời khuyên chiêm tinh:</strong>
+            <p id="cardPlanetAdvice" style="color: var(--ink);">Hãy tự tin khẳng định chính kiến và theo đuổi đam mê thuần khiết của bạn.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mẩu Giấy Ghi Chú Transit -->
+      <div class="transit-sticky-notes-grid" style="max-width: 1080px; margin: 3rem auto 0;">
+        <!-- Note 1: Tình Cảm -->
+        <div class="sticky-note-card sticky-note-card--pink">
+          <div class="sticky-tape-top"></div>
+          <span class="sticky-note-icon">💌</span>
+          <h4 class="sticky-note-title">Tình Cảm &amp; Gắn Kết</h4>
+          <p class="sticky-note-body">
+            Sao Kim đang tạo góc hòa hợp, thích hợp để mở lòng trò chuyện chân thành, giải tỏa những hiểu lầm và hâm nóng tình cảm cùng người thương.
+          </p>
+        </div>
+
+        <!-- Note 2: Sự Nghiệp -->
+        <div class="sticky-note-card sticky-note-card--green">
+          <div class="sticky-tape-top"></div>
+          <span class="sticky-note-icon">🧭</span>
+          <h4 class="sticky-note-title">Sự Nghiệp &amp; Định Hướng</h4>
+          <p class="sticky-note-body">
+            Sao Thổ mang lại tính kỷ luật và sự kiên nhẫn. Đây là thời điểm tuyệt vời để thiết lập mục tiêu dài hạn, hoàn thiện kế hoạch tài chính cá nhân.
+          </p>
+        </div>
+
+        <!-- Note 3: Năng Lượng -->
+        <div class="sticky-note-card sticky-note-card--yellow">
+          <div class="sticky-tape-top"></div>
+          <span class="sticky-note-icon">⚡</span>
+          <h4 class="sticky-note-title">Năng Lượng Thể Chất</h4>
+          <p class="sticky-note-body">
+            Sao Hỏa thúc đẩy động lực mạnh mẽ. Đừng để năng lượng bị ứ đọng; một buổi đi bộ dưới hàng cây hay bài tập giãn cơ sẽ giúp tâm trí bạn thông suốt.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="site-footer-slide" style="width: 100%; border-top: 1px solid rgba(37,78,53,0.1); padding: 3rem 0; margin-top: auto;">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <h2 class="footer-brand__title"><em>THE ASTROLISH</em></h2>
+          <p class="footer-brand__tagline">“Chúc cho những ước mơ dịu dàng luôn tìm được đường <em>đến với bạn</em> ★”</p>
+          <p class="footer-brand__copy">© 2026 The Astrolish Studio · Ký Họa &amp; Giải Mã Bản Đồ Sao Thủ Công.</p>
+        </div>
+        <div class="footer-links">
+          <h4>Lật Mở Các Trang</h4>
+          <a href="/index.html">Trang Chủ</a>
+          <a href="/thong-diep-hom-nay.html">Thông Điệp Hôm Nay</a>
+          <a href="/tram-kien-thuc.html">Trạm Kiến Thức</a>
+          <a href="/dang-ky.html">Đăng Ký</a>
+        </div>
+        <div class="footer-specs">
+          <h4>Phương Pháp Chiêm Tinh</h4>
+          <p>Hệ Hoàng Đạo: Tropical (Phương Tây)</p>
+          <p>Hệ Thống Nhà: Placidus Houses</p>
+          <p>Thuật Toán: Swiss Ephemeris WASM</p>
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
+

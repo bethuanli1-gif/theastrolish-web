@@ -1,0 +1,19 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cho phép bất kỳ ai gửi đơn đăng ký mới (create) và cập nhật xác nhận thanh toán
+    // Chỉ tài khoản đã đăng nhập (Admin) mới có quyền đọc danh sách hoặc xóa
+    match /registrations/{registrationId} {
+      allow create, update: if true;
+      allow read, delete: if request.auth != null;
+    }
+
+    // Hồ sơ tài khoản khách hàng & danh sách bản đồ sao đã lưu (tối đa 3 bản đồ sao / email)
+    match /users/{userEmail} {
+      allow read, create, update: if true
+        && (!('charts' in request.resource.data) || request.resource.data.charts.size() <= 3);
+      allow delete: if request.auth != null;
+    }
+  }
+}

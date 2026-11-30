@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trạm Kiến Thức — THE ASTROLISH</title>
+  <meta name="description" content="Thư viện cẩm nang chiêm tinh học chuẩn mực thiên văn học dễ hiểu, gần gũi và ứng dụng thực tiễn của The Astrolish." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/theme-celestial.css" />
+  <link rel="stylesheet" href="/theme-flat.css" />
+</head>
+<body>
+
+
+
+
+  <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" class="star-cursor-svg">
+      <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#FFFFFF"/>
+      <circle cx="12" cy="12" r="2" fill="#BFE0FF"/>
+    </svg>
+  </div>
+
+  <!-- Sidebar Header -->
+  <header class="site-header">
+    <div class="header-bar">
+      <a href="/index.html" class="brand-stamp-logo" aria-label="The Astrolish Trang Chủ" title="The Astrolish - Về Trang Chủ" style="text-decoration: none; font-family: 'DFVN Tan Mon Cheri', serif; font-size: 1.25rem; letter-spacing: 0.12em; color: var(--forest-green);">
+        <span>THE ASTROLISH</span>
+      </a>
+
+      <nav class="bookmark-tabs-nav" aria-label="Điều hướng các trang">
+        <a href="/index.html" class="bookmark-tab" data-nav="home">
+          <span>◈ TRANG CHỦ</span>
+        </a>
+        <a href="/thong-diep-hom-nay.html" class="bookmark-tab" data-nav="thong-diep">
+          <span>✦ THÔNG ĐIỆP HÔM NAY</span>
+        </a>
+        <a href="/tram-kien-thuc.html" class="bookmark-tab is-active" data-nav="kien-thuc">
+          <span>⌬ TRẠM KIẾN THỨC</span>
+        </a>
+        <a href="/dang-ky.html" class="bookmark-tab" data-nav="dang-ky">
+          <span>★ ĐĂNG KÝ</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content Layout Dọc -->
+  <main class="vertical-page-main">
+    
+    <section class="knowledge-station-section" id="knowledge-station" style="margin-top: 1rem; margin-bottom: 5rem; width: 100%;">
+      <div class="container" style="max-width: 1100px;">
+        
+        <div class="section-header" style="text-align: center; margin-bottom: 2.5rem;">
+          <span class="section-header__kicker">✦ THE ASTROLISH ARCHIVE · TRẠM KIẾN THỨC ✦</span>
+          <h1 class="section-header__title" style="font-size: 2.5rem;">Góc Lưu Trữ Ký Họa &amp; <em>Cẩm Nang Chiêm Tinh</em></h1>
+          <p class="section-header__desc" style="max-width: 680px; margin: 0.5rem auto 0; color: var(--ink-muted);">
+            Mỗi bài viết được biên soạn tỉ mỉ như một trang báo cắt dán, mang đến cho bạn góc nhìn chuẩn mực thiên văn học dễ hiểu, gần gũi và ứng dụng thực tiễn.
+          </p>
+        </div>
+
+        <!-- Labeled Tab Dividers -->
+        <div class="binder-tabs-divider" role="tablist">
+          <button type="button" class="binder-tab-btn is-active" data-cat="all">Tất Cả Tư Liệu</button>
+          <button type="button" class="binder-tab-btn" data-cat="zodiac">12 Cung Hoàng Đạo</button>
+          <button type="button" class="binder-tab-btn" data-cat="houses">12 Nhà Chiêm Tinh</button>
+          <button type="button" class="binder-tab-btn" data-cat="aspects">Góc Chiếu Thiên Thể</button>
+          <button type="button" class="binder-tab-btn" data-cat="intro">Nhập Môn Chiêm Tinh</button>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="label-maker-search-box">
+          <div class="dymo-tag-container">
+            <span class="dymo-tag-label">LABEL: SEARCH</span>
+            <input type="text" id="knowledgeSearchInput" class="dymo-tag-input" placeholder="Lần tìm dấu vết vũ trụ (Nhà 10, Cung Mọc, Sao Thủy...)..." />
+          </div>
+        </div>
+
+        <!-- Article Cards -->
+        <div class="knowledge-articles-grid" id="knowledgeGrid">
+          
+          <!-- Bài 1: 12 Cung Hoàng Đạo -->
+          <article class="clipping-article-card" data-cat="zodiac">
+            <div class="torn-paper-edge-top"></div>
+            <div class="article-postal-stamp">
+              <span>ZODIAC</span>
+              <strong>01</strong>
+            </div>
+            <div>
+              <span class="article-category-tag">12 Cung Hoàng Đạo</span>
+              <h3 class="article-headline">4 Nhóm Nguyên Tố &amp; Bức Tranh Năng Lượng Đa Sắc</h3>
+              <p class="article-excerpt">
+                Lửa nồng nhiệt, Đất kiên định, Khí linh hoạt và Nước sâu thẳm. Hiểu cách 4 nguyên tố vận hành giúp bạn nhận diện những thiếu hụt và điểm tựa nội lực của chính mình.
+              </p>
+            </div>
+            <div>
+              <div class="article-key-takeaways">
+                <strong>Điểm mấu chốt:</strong>
+                <ul>
+                  <li>Cân bằng nguyên tố giúp duy trì sức khỏe tinh thần.</li>
+                  <li>Nguyên tố trội định hình phong cách phản ứng với căng thẳng.</li>
+                </ul>
+              </div>
+              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
+                ✦ Hồ sơ lưu trữ: #ElementModality
+              </span>
+            </div>
+          </article>
+
+          <!-- Bài 2: 12 Nhà Chiêm Tinh -->
+          <article class="clipping-article-card" data-cat="houses">
+            <div class="torn-paper-edge-top"></div>
+            <div class="article-postal-stamp">
+              <span>HOUSES</span>
+              <strong>02</strong>
+            </div>
+            <div>
+              <span class="article-category-tag">12 Nhà Chiêm Tinh</span>
+              <h3 class="article-headline">Nhà 10 (Midheaven) — La Bàn Danh Vọng &amp; Đỉnh Cao Sự Nghiệp</h3>
+              <p class="article-excerpt">
+                Đỉnh Nhà 10 (MC) cho biết bạn muốn được xã hội công nhận như thế nào, dấu ấn di sản bạn muốn để lại và những cơ hội thăng tiến lớn trong cuộc đời.
+              </p>
+            </div>
+            <div>
+              <div class="article-key-takeaways">
+                <strong>Điểm mấu chốt:</strong>
+                <ul>
+                  <li>Dấu hiệu ở MC tiết lộ hình tượng người dẫn đầu.</li>
+                  <li>Hành tinh tọa thủ tại Nhà 10 là trợ lực mạnh mẽ cho sự nghiệp.</li>
+                </ul>
+              </div>
+              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
+                ✦ Hồ sơ lưu trữ: #CareerMC #House10
+              </span>
+            </div>
+          </article>
+
+          <!-- Bài 3: Góc Chiếu Hành Tinh -->
+          <article class="clipping-article-card" data-cat="aspects">
+            <div class="torn-paper-edge-top"></div>
+            <div class="article-postal-stamp">
+              <span>ASPECTS</span>
+              <strong>03</strong>
+            </div>
+            <div>
+              <span class="article-category-tag">Góc Chiếu Thiên Thể</span>
+              <h3 class="article-headline">Tam Hợp (Trine) &amp; Vuông Góc (Square): Dòng Chảy &amp; Đòn Bẩy</h3>
+              <p class="article-excerpt">
+                Góc tam hợp 120° mang đến tài năng bẩm sinh nhưng dễ khiến ta lười biếng, trong khi góc vuông 90° tạo áp lực nhưng chính là đòn bẩy lớn nhất tạo nên sự chuyển mình.
+              </p>
+            </div>
+            <div>
+              <div class="article-key-takeaways">
+                <strong>Điểm mấu chốt:</strong>
+                <ul>
+                  <li>Áp lực của góc vuông hóa thành thành tựu bền vững.</li>
+                  <li>Góc tam hợp là năng khiếu tự nhiên cần được kích hoạt.</li>
+                </ul>
+              </div>
+              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
+                ✦ Hồ sơ lưu trữ: #Aspects #TrineSquare
+              </span>
+            </div>
+          </article>
+
+          <!-- Bài 4: Nhập Môn Chiêm Tinh -->
+          <article class="clipping-article-card" data-cat="intro">
+            <div class="torn-paper-edge-top"></div>
+            <div class="article-postal-stamp">
+              <span>INTRO</span>
+              <strong>04</strong>
+            </div>
+            <div>
+              <span class="article-category-tag">Nhập Môn Chiêm Tinh</span>
+              <h3 class="article-headline">Hệ Nhà Placidus &amp; Tropical Astrology: Tại Sao Giờ Sinh Lại Quyết Định?</h3>
+              <p class="article-excerpt">
+                Chỉ lệch 4 phút trong giờ sinh, cung mọc và đỉnh 12 nhà đã dịch chuyển 1 độ. Đó là lý do bản đồ sao của những người sinh cùng ngày vẫn hoàn toàn khác biệt.
+              </p>
+            </div>
+            <div>
+              <div class="article-key-takeaways">
+                <strong>Điểm mấu chốt:</strong>
+                <ul>
+                  <li>Giờ sinh chính xác trên giấy khai sinh là chìa khóa mở lá số.</li>
+                  <li>Hệ Tropical dựa trên điểm phân mặt trời, phản ánh bốn mùa luân chuyển.</li>
+                </ul>
+              </div>
+              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
+                ✦ Hồ sơ lưu trữ: #Placidus #SwissEphemeris
+              </span>
+            </div>
+          </article>
+
+          <!-- Bài 5: 12 Cung Hoàng Đạo -->
+          <article class="clipping-article-card" data-cat="zodiac">
+            <div class="torn-paper-edge-top"></div>
+            <div class="article-postal-stamp">
+              <span>ZODIAC</span>
+              <strong>05</strong>
+            </div>
+            <div>
+              <span class="article-category-tag">12 Cung Hoàng Đạo</span>
+              <h3 class="article-headline">Bọ Cạp (Scorpio) &amp; Khả Năng Tái Sinh Từ Đống Tro Tàn</h3>
+              <p class="article-excerpt">
+                Dưới sự bảo trợ của Diêm Vương Tinh (Pluto), Bọ Cạp đại diện cho sức mạnh chuyển hóa nội tâm, khả năng nhìn thấu bản chất vấn đề và lòng kiên định không gì lay chuyển.
+              </p>
+            </div>
+            <div>
+              <div class="article-key-takeaways">
+                <strong>Điểm mấu chốt:</strong>
+                <ul>
+                  <li>Khả năng chữa lành sâu sắc cho bản thân và người khác.</li>
+                  <li>Học cách buông bỏ kiểm soát để tái sinh trọn vẹn.</li>
+                </ul>
+              </div>
+              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
+                ✦ Hồ sơ lưu trữ: #Scorpio #Transformation
+              </span>
+            </div>
+          </article>
+
+          <!-- Bài 6: Nhập Môn Chiêm Tinh -->
+          <article class="clipping-article-card" data-cat="intro">
+            <div class="torn-paper-edge-top"></div>
+            <div class="article-postal-stamp">
+              <span>INTRO</span>
+              <strong>06</strong>
+            </div>
+            <div>
+              <span class="article-category-tag">Nhập Môn Chiêm Tinh</span>
+              <h3 class="article-headline">Nghịch Hành (Retrograde) Là Gì? Đừng Lo Lắng, Đó Là Cơ Hội Tự Soi Rọi</h3>
+              <p class="article-excerpt">
+                Nghịch hành thực chất là hiện tượng ảo giác quang học từ góc nhìn Trái Đất. Trong chiêm tinh học, đây là khoảng thời gian vũ trụ mời gọi bạn chậm lại, xem xét và tái thiết kế cuộc sống.
+              </p>
+            </div>
+            <div>
+              <div class="article-key-takeaways">
+                <strong>Điểm mấu chốt:</strong>
+                <ul>
+                  <li>Tiền tố "Re": Review, Reflect, Recharge, Realign.</li>
+                  <li>Không phải điềm xấu mà là nhịp thở cần thiết của tự nhiên.</li>
+                </ul>
+              </div>
+              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
+                ✦ Hồ sơ lưu trữ: #Retrograde #Mindfulness
+              </span>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="site-footer-slide" style="width: 100%; border-top: 1px solid rgba(37,78,53,0.1); padding: 3rem 0; margin-top: auto;">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <h2 class="footer-brand__title"><em>THE ASTROLISH</em></h2>
+          <p class="footer-brand__tagline">“Chúc cho những ước mơ dịu dàng luôn tìm được đường <em>đến với bạn</em> ★”</p>
+          <p class="footer-brand__copy">© 2026 The Astrolish Studio · Ký Họa &amp; Giải Mã Bản Đồ Sao Thủ Công.</p>
+        </div>
+        <div class="footer-links">
+          <h4>Lật Mở Các Trang</h4>
+          <a href="/index.html">Trang Chủ</a>
+          <a href="/thong-diep-hom-nay.html">Thông Điệp Hôm Nay</a>
+          <a href="/tram-kien-thuc.html">Trạm Kiến Thức</a>
+          <a href="/dang-ky.html">Đăng Ký</a>
+        </div>
+        <div class="footer-specs">
+          <h4>Phương Pháp Chiêm Tinh</h4>
+          <p>Hệ Hoàng Đạo: Tropical (Phương Tây)</p>
+          <p>Hệ Thống Nhà: Placidus Houses</p>
+          <p>Thuật Toán: Swiss Ephemeris WASM</p>
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
+

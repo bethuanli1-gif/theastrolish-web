@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BẢN ĐỒ SAO CÁ NHÂN — THE ASTROLISH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/theme-gamecore.css" />
+</head>
+<body class="gc-retro-page gc-natal-page">
+
+  <!-- Con trỏ chuột hình ngôi sao thoi nhọn (Star Diamond Cursor) -->
+  <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" class="star-cursor-svg">
+      <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#FFFFFF"/>
+      <circle cx="12" cy="12" r="2.2" fill="#19B5FF"/>
+    </svg>
+  </div>
+
+  <!-- Ticker Marquee 100vw: Đồng bộ dữ liệu Live Sky Ephemeris -->
+  <div class="gc-ticker" id="gcTicker" role="marquee" aria-label="Vị trí các hành tinh hiện tại">
+    <div class="gc-ticker__track" id="gcTickerTrack"></div>
+  </div>
+
+  <!-- Thanh điều hướng full-bleed tràn viền -->
+  <header class="rp-topbar">
+    <a href="/" class="rp-brand">
+      <span>THE ASTROLISH</span>
+    </a>
+    <nav class="rp-nav" aria-label="Điều hướng">
+      <a href="/" class="rp-nav__link">← TRẠM CHÍNH</a>
+      <button type="button" class="rp-nav__link is-gold-btn" id="ncEditBtn">✦ ĐỔI THÔNG TIN SINH</button>
+    </nav>
+  </header>
+
+  <main class="rp-main nc-main">
+    <!-- HEADER KẾT QUẢ BẢN ĐỒ SAO CÁ NHÂN -->
+    <section class="nc-hero rp-reveal">
+      <div class="rp-kicker">
+        <span class="gc-live-dot"></span> SWISS EPHEMERIS · HỆ HOÀNG ĐẠO TROPICAL · 12 NHÀ PLACIDUS
+      </div>
+      <h1 class="nc-title" id="ncUserName">BẢN ĐỒ SAO CÁ NHÂN</h1>
+      <p class="nc-meta-line" id="ncUserMeta">Đang đồng bộ tọa độ ngày giờ và nơi sinh...</p>
+    </section>
+
+    <!-- KHU VỰC 1: VÒNG TRÒN LÁ SỐ PLACIDUS & BỘ BA CỐT LÕI (THE BIG THREE) -->
+    <section class="nc-overview-grid">
+      <div class="nc-wheel-card rp-reveal">
+        <div class="nc-card-tag">✦ LÁ SỐ THIÊN VĂN PLACIDUS</div>
+        <div class="nc-wheel-wrap" id="ncWheelWrap">
+          <div class="rp-loading">✦ Đang dựng vòng tròn hoàng đạo...</div>
+        </div>
+        <div class="nc-wheel-legend">
+          <span><i class="nc-dot is-neon"></i> Góc Hợp Thuận Hòa</span>
+          <span><i class="nc-dot is-gold"></i> Góc Hợp Động Lực</span>
+          <span><i class="nc-dot is-cream"></i> Trục AC / DC · MC / IC</span>
+        </div>
+      </div>
+
+      <div class="nc-bigthree-col" id="ncBigThreeCol">
+        <div class="rp-loading">✦ Đang giải mã Bộ Ba Cốt Lõi (Sun · Moon · Ascendant)...</div>
+      </div>
+    </section>
+
+    <!-- KHU VỰC 2: TỌA ĐỘ 12 HÀNH TINH & ĐIỂM CHIÊM TINH (STICKY 2 CỘT) -->
+    <section class="rp-section rp-split-section">
+      <aside class="rp-split-aside">
+        <div class="rp-sticky-box rp-reveal">
+          <div class="rp-kicker" style="margin-bottom:0">TỌA ĐỘ HOÀNG ĐẠO</div>
+          <h2 class="rp-sec-title">Vị Trí Các Thiên Thể</h2>
+          <p class="rp-sec-sub">Vị trí cung hoàng đạo và Ngôi Nhà Placidus của các hành tinh tại khoảnh khắc bạn chào đời.</p>
+          <div class="rp-aside-pill is-neon" id="ncPlanetCountPill">12 THIÊN THỂ</div>
+        </div>
+      </aside>
+      <div class="rp-split-content">
+        <div class="nc-planets-grid" id="ncPlanetsGrid"></div>
+      </div>
+    </section>
+
+    <!-- KHU VỰC 3: CÂN BẰNG NGUYÊN TỐ & 12 ĐỈNH NHÀ PLACIDUS (STICKY 2 CỘT) -->
+    <section class="rp-section rp-split-section">
+      <aside class="rp-split-aside">
+        <div class="rp-sticky-box rp-reveal">
+          <div class="rp-kicker" style="margin-bottom:0">CẤU TRÚC NĂNG LƯỢNG</div>
+          <h2 class="rp-sec-title">Nguyên Tố &amp; 12 Nhà</h2>
+          <p class="rp-sec-sub">Sự phân bổ 4 nguyên tố (Lửa, Đất, Khí, Nước) cùng lĩnh vực đời sống tương ứng với 12 ngôi nhà chiêm tinh.</p>
+        </div>
+      </aside>
+      <div class="rp-split-content nc-structure-col">
+        <div class="nc-elements-grid" id="ncElementsGrid"></div>
+        <div class="nc-houses-grid" id="ncHousesGrid"></div>
+      </div>
+    </section>
+
+    <!-- KHU VỰC 4: CÁC GÓC HỢP CHÍNH (MAJOR ASPECTS) -->
+    <section class="rp-section rp-split-section">
+      <aside class="rp-split-aside">
+        <div class="rp-sticky-box rp-reveal">
+          <div class="rp-kicker" style="margin-bottom:0">MẠNG LƯỚI TƯƠNG TÁC</div>
+          <h2 class="rp-sec-title">Các Góc Hợp Chính</h2>
+          <p class="rp-sec-sub">Sự kết nối và đối thoại năng lượng giữa các hành tinh qua góc Trùng tụ, Tam hợp, Lục hợp, Vuông góc và Xung đối.</p>
+          <div class="rp-aside-pill is-gold" id="ncAspectCountPill">GÓC HỢP CHÍNH</div>
+        </div>
+      </aside>
+      <div class="rp-split-content">
+        <div class="nc-aspects-grid" id="ncAspectsGrid"></div>
+      </div>
+    </section>
+
+    <!-- KHU VỰC 5: CALL TO ACTION ĐĂNG KÝ GIẢI ĐÁP CHUYÊN SÂU -->
+    <section class="nc-deep-cta rp-reveal" aria-label="Đăng ký giải mã bản đồ sao chuyên sâu">
+      <div class="nc-deep-cta__content">
+        <span class="nc-deep-cta__kicker">✦ LUẬN GIẢI CÁ NHÂN HÓA 100% TỪ THE ASTROLISH</span>
+        <h2 class="nc-deep-cta__title">Hiểu Sâu Ý Nghĩa Từng Hành Tinh &amp; <em>Lời Khuyên Cuộc Sống</em></h2>
+        <p class="nc-deep-cta__desc">
+          Những tọa độ trên mới là phần khung thiên văn của lá số. Đăng ký luận giải bản đồ sao cá nhân để thấu hiểu trọn vẹn thông điệp của từng hành tinh, bài học nghiệp quả, định hướng sự nghiệp, tình cảm và lời khuyên thiết thực dành riêng cho hành trình của bạn.
+        </p>
+        <div class="nc-deep-cta__highlights">
+          <span>✦ Giải mã chi tiết 10 hành tinh &amp; 12 Nhà</span>
+          <span>✦ La bàn Sự nghiệp, Tài chính &amp; Tình duyên</span>
+          <span>✦ Lời khuyên ứng dụng &amp; định hướng phát triển</span>
+        </div>
+      </div>
+      <div class="nc-deep-cta__action">
+        <a href="/dang-ky.html" class="nc-deep-cta__btn" id="ncDeepCtaBtn">
+          <span>✦ ĐĂNG KÝ GIẢI ĐÁP CHUYÊN SÂU</span>
+          <i aria-hidden="true">→</i>
+        </a>
+        <span class="nc-deep-cta__note">Biên soạn thủ công · Thời gian trả kết quả 7 – 14 ngày</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal đổi thông tin ngày giờ sinh ngay trên trang kết quả -->
+  <div class="gc-modal" id="gcModal" aria-hidden="true">
+    <div class="gc-modal__box">
+      <button class="gc-modal__close" id="gcModalClose" type="button" aria-label="Đóng">✕</button>
+      <h2>Giải mã bản đồ sao cá nhân</h2>
+      <p class="lead">Nhập ngày giờ và nơi sinh chính xác để mở khóa bản đồ sao vũ trụ của bạn.</p>
+      <div id="calcStageWrapper">
+        <form id="natalChartForm">
+          <div class="gc-field">
+            <label for="inputName">HỌ VÀ TÊN (HOẶC BIỆT DANH)</label>
+            <input type="text" id="inputName" placeholder="Gõ tên bạn tại đây..." required value="Khách Lữ Hành Vũ Trụ" />
+          </div>
+          <div class="gc-row2">
+            <div class="gc-field">
+              <label for="inputGender">DANH XƯNG</label>
+              <select id="inputGender">
+                <option value="female" selected>Nữ (She/Her)</option>
+                <option value="male">Nam (He/Him)</option>
+                <option value="other">Khác (They/Them)</option>
+              </select>
+            </div>
+            <div class="gc-field">
+              <label for="inputDay">NGÀY SINH (DƯƠNG LỊCH)</label>
+              <input type="number" id="inputDay" min="1" max="31" value="15" required />
+            </div>
+          </div>
+          <div class="gc-row2">
+            <div class="gc-field">
+              <label for="inputMonth">THÁNG SINH</label>
+              <select id="inputMonth" required>
+                <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option><option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option><option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option><option value="10" selected>Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+              </select>
+            </div>
+            <div class="gc-field">
+              <label for="inputYear">NĂM SINH</label>
+              <input type="number" id="inputYear" min="1920" max="2030" value="1998" required />
+            </div>
+          </div>
+          <div class="gc-row2">
+            <div class="gc-field">
+              <label for="inputHour">GIỜ SINH (0 - 23H)</label>
+              <input type="number" id="inputHour" min="0" max="23" value="14" required />
+            </div>
+            <div class="gc-field">
+              <label for="inputMinute">PHÚT SINH (0 - 59P)</label>
+              <input type="number" id="inputMinute" min="0" max="59" value="30" required />
+            </div>
+          </div>
+          <div class="gc-field">
+            <label for="inputPresetPlace">NƠI SINH (TỈNH / THÀNH PHỐ)</label>
+            <select id="inputPresetPlace">
+              <option value="10.7769,106.7009,TP. Hồ Chí Minh" selected>TP. Hồ Chí Minh (10°47'B, 106°42'Đ)</option>
+              <option value="21.0285,105.8542,Hà Nội">Hà Nội (21°02'B, 105°51'Đ)</option>
+              <option value="16.0544,108.2022,Đà Nẵng">Đà Nẵng (16°03'B, 108°12'Đ)</option>
+              <option value="10.0452,105.7469,Cần Thơ">Cần Thơ (10°03'B, 105°45'Đ)</option>
+              <option value="20.8449,106.6881,Hải Phòng">Hải Phòng (20°51'B, 106°41'Đ)</option>
+              <option value="11.9404,108.4583,Đà Lạt">Đà Lạt (11°56'B, 108°27'Đ)</option>
+              <option value="12.2388,109.1967,Nha Trang">Nha Trang (12°14'B, 109°12'Đ)</option>
+              <option value="16.4637,107.5909,Huế">Huế (16°28'B, 107°35'Đ)</option>
+              <option value="custom">Tự nhập tọa độ khác...</option>
+            </select>
+          </div>
+          <input type="hidden" id="inputPlaceName" name="placeName" value="TP. Hồ Chí Minh, Việt Nam" />
+          <input type="hidden" id="inputLatitude" name="latitude" value="10.7769" />
+          <input type="hidden" id="inputLongitude" name="longitude" value="106.7009" />
+          <input type="hidden" id="inputTimezone" name="timezone" value="7" />
+          <button type="submit" class="gc-cta" id="btnCalculateChart"><span>✦ CẬP NHẬT BẢN ĐỒ SAO ✦</span></button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vn-locations.js"></script>
+  <script src="/ban-do-sao.js"></script>
+</body>
+</html>

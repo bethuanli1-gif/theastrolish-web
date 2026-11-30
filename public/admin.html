@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>THE ASTROLISH — TRANG QUẢN TRỊ ADMIN</title>
+  <link rel="stylesheet" href="/theme-gamecore.css">
+  <style>
+    :root {
+      --admin-bg: #070913;
+      --admin-card: rgba(16, 22, 47, 0.7);
+      --admin-border: rgba(25, 181, 255, 0.2);
+      --admin-accent: #19b5ff;
+      --admin-gold: #f4b41a;
+      --admin-green: #4ecdc4;
+      --admin-red: #ff6b6b;
+    }
+    body.admin-body {
+      background: var(--admin-bg);
+      color: #e2e8f0;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      margin: 0;
+      padding: 0;
+    }
+    .admin-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    /* Auth Modal / Box */
+    .admin-auth-box {
+      max-width: 420px;
+      margin: 100px auto;
+      background: var(--admin-card);
+      border: 1px solid var(--admin-border);
+      padding: 32px;
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+    }
+    .admin-auth-box h1 {
+      font-size: 20px;
+      letter-spacing: 1px;
+      color: var(--admin-gold);
+      margin-top: 0;
+      text-align: center;
+    }
+    .admin-field {
+      margin-bottom: 18px;
+    }
+    .admin-field label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 6px;
+      color: #94a3b8;
+    }
+    .admin-field input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px 14px;
+      background: rgba(8, 12, 28, 0.8);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+    }
+    .admin-field input:focus {
+      outline: none;
+      border-color: var(--admin-accent);
+    }
+    .admin-btn {
+      width: 100%;
+      padding: 12px;
+      background: var(--admin-accent);
+      color: #040816;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14px;
+      transition: opacity 0.2s;
+    }
+    .admin-btn:hover {
+      opacity: 0.9;
+    }
+    /* Top Bar */
+    .admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0 24px;
+      border-bottom: 1px solid var(--admin-border);
+      margin-bottom: 24px;
+    }
+    .admin-header h1 {
+      font-size: 22px;
+      margin: 0;
+      color: var(--admin-gold);
+      letter-spacing: 1px;
+    }
+    .admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--admin-card);
+      border: 1px solid var(--admin-border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .stat-card span {
+      font-size: 13px;
+      color: #94a3b8;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .stat-card strong {
+      font-size: 24px;
+      color: #fff;
+    }
+    /* Table */
+    .admin-table-wrap {
+      background: var(--admin-card);
+      border: 1px solid var(--admin-border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table.admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+    table.admin-table th {
+      background: rgba(255,255,255,0.04);
+      padding: 14px 16px;
+      color: var(--admin-accent);
+      border-bottom: 1px solid var(--admin-border);
+      white-space: nowrap;
+    }
+    table.admin-table td {
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      vertical-align: top;
+    }
+    table.admin-table tr:hover td {
+      background: rgba(25, 181, 255, 0.03);
+    }
+    .badge-status {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge-pending { background: rgba(244, 180, 26, 0.2); color: #f4b41a; }
+    .badge-contacted { background: rgba(25, 181, 255, 0.2); color: #19b5ff; }
+    .badge-completed { background: rgba(78, 205, 196, 0.2); color: #4ecdc4; }
+    .badge-cancelled { background: rgba(255, 107, 107, 0.2); color: #ff6b6b; }
+
+    .status-select {
+      background: #080c1c;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .addon-tag {
+      display: inline-block;
+      background: rgba(255,255,255,0.06);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin: 2px 2px 2px 0;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body class="admin-body">
+
+  <!-- Màn hình Đăng Nhập -->
+  <div id="authSection" class="admin-auth-box">
+    <h1>✦ THE ASTROLISH ADMIN ✦</h1>
+    <p style="text-align: center; color: #94a3b8; font-size: 13px; margin-bottom: 24px;">Đăng nhập để quản lý đơn đăng ký</p>
+    <div id="authError" style="color: var(--admin-red); font-size: 13px; margin-bottom: 12px; display: none;"></div>
+    <form id="loginForm">
+      <div class="admin-field">
+        <label for="adminEmail">Email Quản Trị</label>
+        <input type="email" id="adminEmail" required placeholder="admin@theastrolish.com">
+      </div>
+      <div class="admin-field">
+        <label for="adminPassword">Mật Khẩu</label>
+        <input type="password" id="adminPassword" required placeholder="••••••••">
+      </div>
+      <button type="submit" class="admin-btn" id="loginBtn">Đăng Nhập Dashboard</button>
+    </form>
+  </div>
+
+  <!-- Màn hình Quản Trị Dashboard -->
+  <div id="dashboardSection" class="admin-container" style="display: none;">
+    <div class="admin-header">
+      <div>
+        <h1>✦ THE ASTROLISH · DASHBOARD QUẢN TRỊ ✦</h1>
+        <small style="color: #94a3b8;">Đang đăng nhập với: <span id="adminUserEmail" style="color: var(--admin-accent);"></span></small>
+      </div>
+      <div>
+        <button id="refreshBtn" class="admin-btn" style="width: auto; padding: 8px 16px; margin-right: 8px; background: rgba(255,255,255,0.1); color: #fff;">Làm Mới ⟳</button>
+        <button id="logoutBtn" class="admin-btn" style="width: auto; padding: 8px 16px; background: rgba(255,107,107,0.2); color: #ff6b6b;">Đăng Xuất</button>
+      </div>
+    </div>
+
+    <!-- Thống kê nhanh -->
+    <div class="admin-stats">
+      <div class="stat-card">
+        <span>TỔNG ĐƠN ĐĂNG KÝ</span>
+        <strong id="statTotalOrders">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>ĐƠN CHỜ XỬ LÝ (PENDING)</span>
+        <strong id="statPendingOrders" style="color: var(--admin-gold);">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>ĐÃ HOÀN THÀNH</span>
+        <strong id="statCompletedOrders" style="color: var(--admin-green);">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>DOANH SỐ TỔNG (TẠM TÍNH)</span>
+        <strong id="statTotalRevenue" style="color: var(--admin-accent);">0 đ</strong>
+      </div>
+    </div>
+
+    <!-- Bảng danh sách đơn hàng -->
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Mã Đơn / Ngày Tạo</th>
+            <th>Khách Hàng & Liên Hệ</th>
+            <th>Thông Tin Sinh</th>
+            <th>Chủ Đề Phụ Đã Chọn</th>
+            <th>Tổng Tiền</th>
+            <th>Trạng Thái</th>
+          </tr>
+        </thead>
+        <tbody id="registrationsTbody">
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 40px; color: #94a3b8;">Đang tải dữ liệu...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

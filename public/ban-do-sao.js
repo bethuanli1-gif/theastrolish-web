@@ -1,0 +1,625 @@
+/* ==========================================================================
+   THE ASTROLISH — TRANG KẾT QUẢ BẢN ĐỒ SAO CÁ NHÂN (/ban-do-sao.html)
+   Thiết kế Phẳng Cosmic Noir & Neon Blue + Vòng Tròn Lá Số Placidus SVG
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const MONO = '\uFE0E';
+  const $ = (id) => document.getElementById(id);
+
+  const SIGN_TRAITS_VI = {
+    aries: {
+      sunDesc: 'Nguồn năng lượng rực lửa của người mở đường, dấn thân với trái tim dũng cảm và ý chí tiên phong.',
+      moonDesc: 'Thế giới cảm xúc nồng nhiệt, phản ứng nhanh nhạy và luôn khao khát sự tự chủ trong tâm hồn.',
+      acDesc: 'Phong thái năng động, trực diện đầy sức sống và khí chất tự tin cuốn hút ngay từ ánh nhìn đầu tiên.'
+    },
+    taurus: {
+      sunDesc: 'Tâm hồn yêu cái đẹp, trân trọng sự ổn định và biết cách kiến tạo giá trị bền vững theo năm tháng.',
+      moonDesc: 'Cảm xúc ấm áp, chung thủy, tìm thấy bình yên qua những điều giản dị và sự gắn kết chân thật.',
+      acDesc: 'Phong thái điềm tĩnh, dịu dàng, mang lại cảm giác an toàn và đáng tin cậy cho người đối diện.'
+    },
+    gemini: {
+      sunDesc: 'Trí tò mò không giới hạn, khả năng kết nối ngôn từ sắc sảo và lăng kính đa chiều thú vị.',
+      moonDesc: 'Tâm hồn nhạy bén với tri thức, cần sự sẻ chia trò chuyện và không ngừng làm mới tinh thần.',
+      acDesc: 'Thần thái trẻ trung, linh hoạt, sắc bén và dễ dàng bắt nhịp với mọi câu chuyện.'
+    },
+    cancer: {
+      sunDesc: 'Trái tim giàu lòng trắc ẩn, trực giác nhạy bén và tình yêu thương bao bọc những người thân yêu.',
+      moonDesc: 'Đời sống nội tâm sâu lắng như thủy triều, lưu giữ trọn vẹn từng kỷ niệm và rung động tinh tế.',
+      acDesc: 'Ánh nhìn hiền hòa, gần gũi, dễ khiến người đối diện cảm thấy ấm áp và muốn mở lòng.'
+    },
+    leo: {
+      sunDesc: 'Trái tim ấm áp như Mặt Trời, giàu sức sáng tạo và luôn tỏa sáng bằng bản sắc độc đáo riêng.',
+      moonDesc: 'Cảm xúc mãnh liệt, chân thành, hào phóng và khao khát được sẻ chia sự nồng ấm.',
+      acDesc: 'Khí chất rạng ngời, đĩnh đạc và nguồn năng lượng tích cực lan tỏa khắp không gian.'
+    },
+    virgo: {
+      sunDesc: 'Tư duy tỉ mỉ, tinh thần trách nhiệm cao và luôn âm thầm hoàn thiện mọi điều bằng sự tận tâm.',
+      moonDesc: 'Cảm xúc gửi gắm qua sự quan tâm thực tế, chu đáo và thấu hiểu đến từng chi tiết nhỏ.',
+      acDesc: 'Vẻ ngoài thanh lịch, chỉn chu, toát lên nét trí thức và sự điềm đạm cuốn hút.'
+    },
+    libra: {
+      sunDesc: 'Tâm hồn nghệ sĩ yêu sự hài hòa, công bằng và vẻ đẹp tinh tế trong mọi mối quan hệ.',
+      moonDesc: 'Nội tâm dịu dàng, yêu sự cân bằng và tìm thấy bình yên khi có sự đồng hành sẻ chia.',
+      acDesc: 'Nét duyên dáng tự nhiên, gu thẩm mỹ tinh tế và cách ứng xử khéo léo, lịch thiệp.'
+    },
+    scorpio: {
+      sunDesc: 'Ý chí kiên cường, trực giác thấu suốt bản chất vấn đề và năng lực tái sinh mạnh mẽ.',
+      moonDesc: 'Thế giới cảm xúc sâu thẳm, mãnh liệt, trao gửi niềm tin trọn vẹn và sắt son.',
+      acDesc: 'Ánh mắt có chiều sâu cuốn hút, thần thái trầm tĩnh ẩn chứa nội lực đầy bí ẩn.'
+    },
+    sagittarius: {
+      sunDesc: 'Tinh thần phóng khoáng của người lữ hành, luôn hướng về chân lý, tri thức và những chân trời xa.',
+      moonDesc: 'Trái tim lạc quan, yêu tự do, luôn tìm thấy ánh sáng hy vọng trong mọi hoàn cảnh.',
+      acDesc: 'Phong thái cởi mở, nhiệt thành, mang theo nguồn cảm hứng tự do và niềm vui sống.'
+    },
+    capricorn: {
+      sunDesc: 'Hoài bão lớn lao kết hợp cùng sự bền bỉ đáng nể, từng bước chinh phục những đỉnh cao sự nghiệp.',
+      moonDesc: 'Nội tâm vững vàng, điềm tĩnh, là điểm tựa kiên cố và đáng tin cậy qua thử thách.',
+      acDesc: 'Phong thái chững chạc, bản lĩnh, toát lên uy tín và sự trưởng thành sâu sắc.'
+    },
+    aquarius: {
+      sunDesc: 'Tư duy độc lập, sáng tạo vượt thời đại và lý tưởng nhân văn hướng về tương lai.',
+      moonDesc: 'Cảm xúc tự do, trân trọng sự khác biệt và cần không gian riêng để nuôi dưỡng ý tưởng.',
+      acDesc: 'Khí chất độc đáo, thông minh, cởi mở và giữ trọn dấu ấn cá nhân không trộn lẫn.'
+    },
+    pisces: {
+      sunDesc: 'Tâm hồn giàu chất thơ, lòng bao dung rộng lớn và sự kết nối sâu sắc với trực giác nghệ thuật.',
+      moonDesc: 'Trái tim nhạy cảm, giàu sự thấu cảm và luôn lắng nghe những thanh âm tinh tế nhất.',
+      acDesc: 'Vẻ ngoài dịu êm, mơ màng, ánh mắt giàu cảm xúc và sức hút đầy chất điện ảnh.'
+    }
+  };
+
+  /* ---------- 1. Con trỏ ngôi sao kim cương ---------- */
+  function initStarCursor() {
+    const cursor = $('starCursor');
+    if (!cursor || window.matchMedia('(hover: none)').matches) return;
+
+    window.addEventListener('mousemove', (e) => {
+      cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      if (!cursor.classList.contains('is-visible')) cursor.classList.add('is-visible');
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => cursor.classList.remove('is-visible'));
+    document.addEventListener('mouseenter', () => cursor.classList.add('is-visible'));
+
+    const hoverTargets = 'a, button, input, select, [role="button"], .nc-planet-card, .nc-aspect-card';
+    document.addEventListener('mouseover', (e) => {
+      if (e.target.closest(hoverTargets)) cursor.classList.add('is-hovering');
+    }, { passive: true });
+    document.addEventListener('mouseout', (e) => {
+      if (e.target.closest(hoverTargets)) cursor.classList.remove('is-hovering');
+    }, { passive: true });
+  }
+
+  /* ---------- 2. Vòng tròn Lá Số Placidus SVG (Cosmic Noir & Neon Blue Theme) ---------- */
+  function buildCosmicWheelSVG(chart) {
+    const size = 540;
+    const cx = size / 2;
+    const cy = size / 2;
+    const rOuter = 232;
+    const rSignInner = 186;
+    const rHouseInner = 92;
+    const rPlanet = 144;
+
+    const acLon = chart.angles?.AC?.longitude ?? chart.houses?.[0]?.longitude ?? 0;
+    const mcLon = chart.angles?.MC?.longitude ?? chart.houses?.[9]?.longitude ?? ((acLon + 270) % 360);
+    const dcLon = chart.angles?.DC?.longitude ?? chart.houses?.[6]?.longitude ?? ((acLon + 180) % 360);
+    const icLon = chart.angles?.IC?.longitude ?? chart.houses?.[3]?.longitude ?? ((mcLon + 180) % 360);
+
+    const lonToRad = (lon) => ((180 - (lon - acLon)) * Math.PI) / 180;
+    const polar = (r, rad) => ({ x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) });
+
+    const signSymbols = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+
+    let signsSVG = '';
+    for (let i = 0; i < 12; i++) {
+      const aStart = lonToRad(i * 30);
+      const aMid = lonToRad(i * 30 + 15);
+      const p1 = polar(rSignInner, aStart);
+      const p2 = polar(rOuter, aStart);
+      const pSym = polar((rOuter + rSignInner) / 2, aMid);
+
+      signsSVG += `
+        <line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="rgba(25, 181, 255, 0.22)" stroke-width="1" />
+        <text x="${pSym.x.toFixed(1)}" y="${pSym.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="18.5" fill="#F4B41A" font-family="'Xanh Mono', monospace">${signSymbols[i]}${MONO}</text>
+      `;
+    }
+
+    let housesSVG = '';
+    (chart.houses || []).forEach((h, idx) => {
+      const aCusp = lonToRad(h.longitude);
+      const isAxis = h.house === 1 || h.house === 4 || h.house === 7 || h.house === 10;
+      const p1 = polar(rHouseInner, aCusp);
+      const p2 = polar(rSignInner, aCusp);
+
+      const nextLon = chart.houses[(idx + 1) % 12].longitude;
+      const diff = ((nextLon - h.longitude) % 360 + 360) % 360;
+      const pNum = polar(rHouseInner + 18, lonToRad(h.longitude + diff / 2));
+
+      housesSVG += `
+        <line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"
+              stroke="${isAxis ? 'rgba(247, 231, 180, 0.78)' : 'rgba(25, 181, 255, 0.16)'}"
+              stroke-width="${isAxis ? '1.8' : '0.9'}" />
+        <text x="${pNum.x.toFixed(1)}" y="${pNum.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="11.5" fill="rgba(247, 231, 180, 0.6)" font-family="'Gilroy VH', sans-serif" font-weight="500">${h.house}</text>
+      `;
+    });
+
+    // Vẽ trục chính AC - DC và MC - IC nổi bật cùng nhãn
+    const axisPoints = [
+      { code: 'AC', lon: acLon, color: '#F4B41A' },
+      { code: 'DC', lon: dcLon, color: '#F7E7B4' },
+      { code: 'MC', lon: mcLon, color: '#19B5FF' },
+      { code: 'IC', lon: icLon, color: '#F7E7B4' }
+    ];
+
+    let axesLabelsSVG = '';
+    axisPoints.forEach((ax) => {
+      const rad = lonToRad(ax.lon);
+      const pTick1 = polar(rOuter, rad);
+      const pTick2 = polar(rOuter + 8, rad);
+      const pLabel = polar(rOuter + 21, rad);
+      axesLabelsSVG += `
+        <line x1="${pTick1.x.toFixed(1)}" y1="${pTick1.y.toFixed(1)}" x2="${pTick2.x.toFixed(1)}" y2="${pTick2.y.toFixed(1)}" stroke="${ax.color}" stroke-width="1.8" />
+        <text x="${pLabel.x.toFixed(1)}" y="${pLabel.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="12.5" font-weight="600" letter-spacing="0.06em" fill="${ax.color}" font-family="'Gilroy VH', sans-serif">${ax.code}</text>
+      `;
+    });
+
+    let aspectsSVG = '';
+    (chart.aspects || [])
+      .filter((a) => a.isMajor && a.orb <= 6.5)
+      .slice(0, 18)
+      .forEach((asp) => {
+        const p1 = polar(rHouseInner - 3, lonToRad(asp.point1.longitude));
+        const p2 = polar(rHouseInner - 3, lonToRad(asp.point2.longitude));
+        const isHarm = asp.nature === 'harmonious';
+        const strokeColor = isHarm ? 'rgba(25, 181, 255, 0.72)' : 'rgba(244, 180, 26, 0.68)';
+        const dash = isHarm ? '' : '4 4';
+        aspectsSVG += `
+          <line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"
+                stroke="${strokeColor}" stroke-width="${isHarm ? '1.4' : '1.15'}" stroke-dasharray="${dash}" />
+        `;
+      });
+
+    let planetsSVG = '';
+    (chart.planets || []).forEach((p, idx) => {
+      const angle = lonToRad(p.longitude);
+      const rOffset = idx % 2 === 0 ? rPlanet + 12 : rPlanet - 12;
+      const pos = polar(rOffset, angle);
+      planetsSVG += `
+        <g>
+          <circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="15" fill="#061022" stroke="${p.isRetrograde ? '#F4B41A' : '#19B5FF'}" stroke-width="1.4" />
+          <text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="15.5" fill="#F7E7B4" font-family="'Xanh Mono', monospace">${p.symbol}${MONO}</text>
+        </g>
+      `;
+    });
+
+    return `
+      <svg viewBox="0 0 ${size} ${size}" class="nc-wheel-svg" role="img" aria-label="Bản đồ sao cá nhân Placidus">
+        <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="rgba(6, 13, 28, 0.85)" stroke="rgba(25, 181, 255, 0.45)" stroke-width="1.5" />
+        <circle cx="${cx}" cy="${cy}" r="${rSignInner}" fill="rgba(3, 7, 16, 0.92)" stroke="rgba(25, 181, 255, 0.25)" stroke-width="1" />
+        <circle cx="${cx}" cy="${cy}" r="${rHouseInner}" fill="rgba(5, 11, 22, 0.96)" stroke="rgba(244, 180, 26, 0.3)" stroke-width="1" />
+        ${signsSVG}
+        ${housesSVG}
+        ${aspectsSVG}
+        ${planetsSVG}
+        ${axesLabelsSVG}
+      </svg>
+    `;
+  }
+
+  /* ---------- 3. Render toàn bộ trang kết quả ---------- */
+  function renderNatalPage(chart) {
+    if (!chart) return;
+    const { metadata, planets, angles, houses, aspects, elementModality } = chart;
+
+    if ($('ncUserName')) {
+      $('ncUserName').textContent = (metadata?.name || 'KHÁCH LỮ HÀNH VŨ TRỤ').toUpperCase();
+    }
+    if ($('ncUserMeta')) {
+      const dt = metadata?.localDateTime?.formattedVi || '';
+      const place = metadata?.placeName || 'Việt Nam';
+      $('ncUserMeta').textContent = `${dt} · ${place}`;
+    }
+
+    // Đồng bộ tham số bản đồ sao hiện tại vào các nút CTA dẫn sang trang Đăng Ký (/dang-ky.html)
+    const activePayload = getQueryPayload();
+    try {
+      sessionStorage.setItem('astrolish_natal_payload', JSON.stringify(activePayload));
+    } catch (_) {}
+    const regQuery = new URLSearchParams({
+      name: activePayload.name || '',
+      day: activePayload.day || 15,
+      month: activePayload.month || 10,
+      year: activePayload.year || 1998,
+      hour: activePayload.hour ?? 14,
+      minute: activePayload.minute ?? 30,
+      placeName: activePayload.placeName || 'TP. Hồ Chí Minh, Việt Nam',
+      latitude: activePayload.latitude || 10.7769,
+      longitude: activePayload.longitude || 106.7009
+    }).toString();
+
+    const deepCtaBtn = $('ncDeepCtaBtn');
+    if (deepCtaBtn) {
+      deepCtaBtn.href = `/dang-ky.html?${regQuery}`;
+    }
+
+    // 1. Vòng tròn lá số
+    if ($('ncWheelWrap')) {
+      $('ncWheelWrap').innerHTML = buildCosmicWheelSVG(chart);
+    }
+
+    // 2. Bộ Ba Cốt Lõi (Sun, Moon, Ascendant)
+    const sun = (planets || []).find((p) => p.id === 'Sun') || planets[0];
+    const moon = (planets || []).find((p) => p.id === 'Moon') || planets[1];
+    const ac = angles?.AC || { signNameVi: 'Bạch Dương', signSymbol: '♈', degree: 0, minute: 0, signId: 'aries' };
+
+    const sunTraits = SIGN_TRAITS_VI[sun?.signId] || SIGN_TRAITS_VI.aries;
+    const moonTraits = SIGN_TRAITS_VI[moon?.signId] || SIGN_TRAITS_VI.cancer;
+    const acTraits = SIGN_TRAITS_VI[ac?.signId] || SIGN_TRAITS_VI.aries;
+
+    if ($('ncBigThreeCol')) {
+      $('ncBigThreeCol').innerHTML = `
+        <article class="nc-b3-card is-gold rp-reveal">
+          <div class="nc-b3-card__head">
+            <span class="nc-b3-card__glyph">☉${MONO}</span>
+            <div class="nc-b3-card__title-wrap">
+              <span class="nc-b3-card__kicker">MẶT TRỜI (SUN) · BẢN NGÃ CỐT LÕI</span>
+              <h3 class="nc-b3-card__name">${sun.signSymbol}${MONO} ${sun.signNameVi} · ${sun.degree}°${String(sun.minute).padStart(2, '0')}' <span class="nc-b3-card__sub">(${sun.houseNameVi})</span></h3>
+            </div>
+          </div>
+          <p class="nc-b3-card__desc">${sunTraits.sunDesc}</p>
+        </article>
+
+        <article class="nc-b3-card is-neon rp-reveal" style="--rp-delay:90ms">
+          <div class="nc-b3-card__head">
+            <span class="nc-b3-card__glyph">☽${MONO}</span>
+            <div class="nc-b3-card__title-wrap">
+              <span class="nc-b3-card__kicker">MẶT TRĂNG (MOON) · THẾ GIỚI CẢM XÚC</span>
+              <h3 class="nc-b3-card__name">${moon.signSymbol}${MONO} ${moon.signNameVi} · ${moon.degree}°${String(moon.minute).padStart(2, '0')}' <span class="nc-b3-card__sub">(${moon.houseNameVi})</span></h3>
+            </div>
+          </div>
+          <p class="nc-b3-card__desc">${moonTraits.moonDesc}</p>
+        </article>
+
+        <article class="nc-b3-card rp-reveal" style="--rp-delay:180ms">
+          <div class="nc-b3-card__head">
+            <span class="nc-b3-card__glyph">AC</span>
+            <div class="nc-b3-card__title-wrap">
+              <span class="nc-b3-card__kicker">CUNG MỌC (ASCENDANT) · LỚP ÁO NĂNG LƯỢNG</span>
+              <h3 class="nc-b3-card__name">${ac.signSymbol}${MONO} ${ac.signNameVi} · ${ac.degree}°${String(ac.minute).padStart(2, '0')}' <span class="nc-b3-card__sub">(Đỉnh Nhà 1)</span></h3>
+            </div>
+          </div>
+          <p class="nc-b3-card__desc">${acTraits.acDesc}</p>
+        </article>
+
+        <a href="/dang-ky.html?${regQuery}" class="nc-b3-inline-cta rp-reveal" style="--rp-delay:240ms">
+          <span>✦ Khám phá ý nghĩa chuyên sâu từng hành tinh &amp; lời khuyên cho riêng bạn</span>
+          <strong class="nc-b3-inline-cta__action">Đăng ký giải mã →</strong>
+        </a>
+      `;
+    }
+
+    // 3. Tọa độ 12 thiên thể (Thiết kế tiết chế, chữ to thoáng, nét mảnh dễ đọc)
+    if ($('ncPlanetCountPill')) {
+      $('ncPlanetCountPill').textContent = `${(planets || []).length} THIÊN THỂ`;
+    }
+    if ($('ncPlanetsGrid')) {
+      $('ncPlanetsGrid').innerHTML = (planets || [])
+        .map((p, idx) => {
+          const delay = Math.min(idx * 40, 380);
+          return `
+            <article class="nc-planet-card rp-reveal ${p.isRetrograde ? 'is-retro' : ''}" style="--rp-delay:${delay}ms">
+              <div class="nc-planet-card__main">
+                <span class="nc-planet-card__glyph">${p.symbol}${MONO}</span>
+                <div class="nc-planet-card__info">
+                  <div class="nc-planet-card__title-row">
+                    <h3 class="nc-planet-card__name">${p.nameVi}</h3>
+                    ${p.isRetrograde ? `<span class="nc-planet-card__rx" title="Đang nghịch hành">℞ Nghịch hành</span>` : ''}
+                  </div>
+                  <span class="nc-planet-card__house">Nhà ${p.house || 1}</span>
+                </div>
+              </div>
+              <div class="nc-planet-card__pos">
+                <span class="nc-planet-card__sign">${p.signSymbol}${MONO} ${p.signNameVi}</span>
+                <span class="nc-planet-card__deg">${p.degree}°${String(p.minute).padStart(2, '0')}'</span>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    // 4. Nguyên tố & 12 Đỉnh Nhà
+    if ($('ncElementsGrid') && elementModality?.elementSummaryVi) {
+      const elSum = elementModality.elementSummaryVi;
+      const items = [
+        { key: 'fire', icon: '🜂', label: 'Nguyên tố Lửa', count: elSum.fire?.count || 0, tone: 'is-gold' },
+        { key: 'earth', icon: '🜃', label: 'Nguyên tố Đất', count: elSum.earth?.count || 0, tone: '' },
+        { key: 'air', icon: '🜁', label: 'Nguyên tố Khí', count: elSum.air?.count || 0, tone: 'is-neon' },
+        { key: 'water', icon: '🜄', label: 'Nguyên tố Nước', count: elSum.water?.count || 0, tone: 'is-neon' }
+      ];
+      $('ncElementsGrid').innerHTML = items
+        .map(
+          (el) => `
+          <div class="nc-el-card rp-reveal ${el.tone}">
+            <span class="nc-el-card__num">${el.count}</span>
+            <span class="nc-el-card__label">${el.label}</span>
+          </div>`
+        )
+        .join('');
+    }
+
+    if ($('ncHousesGrid') && houses) {
+      const axisLabels = { 1: ' · AC', 4: ' · IC', 7: ' · DC', 10: ' · MC' };
+      $('ncHousesGrid').innerHTML = houses
+        .map(
+          (h, idx) => `
+          <div class="nc-house-card rp-reveal" style="--rp-delay:${Math.min(idx * 30, 320)}ms">
+            <div class="nc-house-card__head">
+              <span class="nc-house-card__num">Nhà ${h.house}${axisLabels[h.house] || ''}</span>
+              <span class="nc-house-card__pos">${h.signSymbol}${MONO} ${h.signNameVi} · ${h.degree ?? parseInt(h.formattedShortVi, 10) ?? 0}°</span>
+            </div>
+            <p class="nc-house-card__desc">${h.descriptionVi || ''}</p>
+          </div>`
+        )
+        .join('');
+    }
+
+    // 5. Các góc hợp chính (Tiết chế, bỏ các thông số phụ gây rối)
+    const majorAspects = (aspects || []).filter((a) => a.isMajor);
+    if ($('ncAspectCountPill')) {
+      $('ncAspectCountPill').textContent = `${majorAspects.length} GÓC HỢP CHÍNH`;
+    }
+    if ($('ncAspectsGrid')) {
+      $('ncAspectsGrid').innerHTML = majorAspects.length
+        ? majorAspects
+            .map(
+              (a, idx) => `
+              <div class="nc-aspect-card rp-reveal ${a.nature === 'harmonious' ? 'is-harm' : 'is-chal'}" style="--rp-delay:${Math.min(idx * 25, 320)}ms">
+                <div class="nc-aspect-card__pair">
+                  <span class="nc-aspect-card__planet"><b>${a.point1.symbol}${MONO}</b> ${a.point1.nameVi}</span>
+                  <span class="nc-aspect-card__sym">${a.symbol}${MONO} ${a.aspectNameVi}</span>
+                  <span class="nc-aspect-card__planet is-right"><b>${a.point2.symbol}${MONO}</b> ${a.point2.nameVi}</span>
+                </div>
+              </div>`
+            )
+            .join('')
+        : '<div class="rp-loading">Không tìm thấy góc hợp chính nào.</div>';
+    }
+
+    observeScrollReveals();
+  }
+
+  /* ---------- 4. Đọc tham số từ URL hoặc sessionStorage và gọi API ---------- */
+  function getQueryPayload() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('year') && params.has('month') && params.has('day')) {
+      return {
+        name: params.get('name') || 'Khách Lữ Hành Vũ Trụ',
+        gender: params.get('gender') || 'female',
+        day: Number(params.get('day') || 15),
+        month: Number(params.get('month') || 10),
+        year: Number(params.get('year') || 1998),
+        hour: Number(params.get('hour') ?? 14),
+        minute: Number(params.get('minute') ?? 30),
+        placeName: params.get('placeName') || 'TP. Hồ Chí Minh, Việt Nam',
+        latitude: Number(params.get('latitude') || 10.7769),
+        longitude: Number(params.get('longitude') || 106.7009),
+        timezone: Number(params.get('timezone') || 7)
+      };
+    }
+    try {
+      const saved = sessionStorage.getItem('astrolish_natal_payload');
+      if (saved) return JSON.parse(saved);
+    } catch (_) {}
+    return {
+      name: 'Khách Lữ Hành Vũ Trụ',
+      gender: 'female',
+      day: 15,
+      month: 10,
+      year: 1998,
+      hour: 14,
+      minute: 30,
+      placeName: 'TP. Hồ Chí Minh, Việt Nam',
+      latitude: 10.7769,
+      longitude: 106.7009,
+      timezone: 7
+    };
+  }
+
+  function populateFormFromPayload(p) {
+    if (!p) return;
+    if ($('inputName')) $('inputName').value = p.name || 'Khách Lữ Hành Vũ Trụ';
+    if ($('inputGender')) $('inputGender').value = p.gender || 'female';
+    if ($('inputDay')) $('inputDay').value = p.day || 15;
+    if ($('inputMonth')) $('inputMonth').value = String(p.month || 10);
+    if ($('inputYear')) $('inputYear').value = p.year || 1998;
+    if ($('inputHour')) $('inputHour').value = p.hour ?? 14;
+    if ($('inputMinute')) $('inputMinute').value = p.minute ?? 30;
+    if ($('inputPlaceName')) $('inputPlaceName').value = p.placeName || 'TP. Hồ Chí Minh, Việt Nam';
+    if ($('inputLatitude')) $('inputLatitude').value = p.latitude || 10.7769;
+    if ($('inputLongitude')) $('inputLongitude').value = p.longitude || 106.7009;
+    if (window.AstrolishVNLocations && $('inputPresetPlace')) {
+      const cleanName = String(p.placeName || '').replace(', Việt Nam', '').trim();
+      const matched = window.AstrolishVNLocations.find(cleanName);
+      if (matched) {
+        $('inputPresetPlace').value = matched.optionValue;
+        $('inputPresetPlace').dispatchEvent(new Event('change'));
+      }
+    }
+  }
+
+  async function calculateAndRender(payload) {
+    populateFormFromPayload(payload);
+    try {
+      // Nếu vừa được tính sẵn từ trang chủ trong sessionStorage và khớp payload thì hiển thị tức thời
+      const cachedRaw = sessionStorage.getItem('astrolish_natal_result');
+      const cachedPayloadRaw = sessionStorage.getItem('astrolish_natal_payload');
+      if (cachedRaw && cachedPayloadRaw && cachedPayloadRaw === JSON.stringify(payload)) {
+        const cachedData = JSON.parse(cachedRaw);
+        renderNatalPage(cachedData);
+        return;
+      }
+    } catch (_) {}
+
+    try {
+      const res = await fetch('/api/astrology/natal-chart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json && json.success && json.data) {
+        try {
+          sessionStorage.setItem('astrolish_natal_payload', JSON.stringify(payload));
+          sessionStorage.setItem('astrolish_natal_result', JSON.stringify(json.data));
+        } catch (_) {}
+        renderNatalPage(json.data);
+      }
+    } catch (err) {
+      if ($('ncUserMeta')) {
+        $('ncUserMeta').textContent = `Không thể tải dữ liệu bản đồ sao: ${err.message}`;
+      }
+    }
+  }
+
+  /* ---------- 5. Modal đổi thông tin sinh ngay trên trang ---------- */
+  function initEditModal() {
+    const modal = $('gcModal');
+    const openBtn = $('ncEditBtn');
+    const closeBtn = $('gcModalClose');
+    const form = $('natalChartForm');
+    const presetPlace = $('inputPresetPlace');
+
+    const openModal = () => {
+      if (modal) {
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+      }
+    };
+    const closeModal = () => {
+      if (modal) {
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+      }
+    };
+
+    if (openBtn) openBtn.addEventListener('click', openModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (modal) {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    if (presetPlace) {
+      presetPlace.addEventListener('change', () => {
+        const val = presetPlace.value;
+        if (val === 'custom') return;
+        const parts = val.split(',');
+        if (parts.length >= 3) {
+          $('inputLatitude').value = Number(parts[0]).toFixed(4);
+          $('inputLongitude').value = Number(parts[1]).toFixed(4);
+          $('inputPlaceName').value = `${parts.slice(2).join(',').trim()}, Việt Nam`;
+        }
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          name: $('inputName')?.value?.trim() || 'Khách Lữ Hành Vũ Trụ',
+          gender: $('inputGender')?.value || 'female',
+          day: Number($('inputDay')?.value || 15),
+          month: Number($('inputMonth')?.value || 10),
+          year: Number($('inputYear')?.value || 1998),
+          hour: Number($('inputHour')?.value || 14),
+          minute: Number($('inputMinute')?.value || 30),
+          placeName: $('inputPlaceName')?.value || 'TP. Hồ Chí Minh, Việt Nam',
+          latitude: Number($('inputLatitude')?.value || 10.7769),
+          longitude: Number($('inputLongitude')?.value || 106.7009),
+          timezone: 7
+        };
+        const qs = new URLSearchParams(payload).toString();
+        window.history.replaceState(null, '', `/ban-do-sao.html?${qs}`);
+        closeModal();
+        await calculateAndRender(payload);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
+  }
+
+  /* ---------- 6. Scroll Reveal & Sky Ticker ---------- */
+  let revealObserver = null;
+  function observeScrollReveals() {
+    if (!('IntersectionObserver' in window)) {
+      document.querySelectorAll('.rp-reveal').forEach((el) => el.classList.add('is-inview'));
+      return;
+    }
+    if (!revealObserver) {
+      revealObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-inview');
+            }
+          });
+        },
+        { threshold: 0.1, rootMargin: '0px 0px -36px 0px' }
+      );
+    }
+    document.querySelectorAll('.rp-reveal').forEach((el) => revealObserver.observe(el));
+  }
+
+  function renderTicker(planets) {
+    const track = $('gcTickerTrack');
+    if (!track) return;
+    const html =
+      planets
+        .map(
+          (p, i) =>
+            `<span class="gc-ticker__item"><b>${p.symbol}${MONO}</b> ${p.degree}°${String(p.minute).padStart(2, '0')}' <b>${p.signSymbol}${MONO}</b></span>` +
+            (i < planets.length - 1 ? `<span class="gc-ticker__sep">✦${MONO}</span>` : '')
+        )
+        .join('') + `<span class="gc-ticker__sep">✦${MONO}</span>`;
+
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'flex';
+    wrapper.innerHTML = html;
+    track.innerHTML = '';
+    track.appendChild(wrapper);
+
+    const unitWidth = wrapper.getBoundingClientRect().width || 1;
+    const repeats = Math.max(2, Math.ceil(window.innerWidth / unitWidth) + 1);
+    const fullSequence = html.repeat(repeats);
+
+    track.innerHTML = `
+      <div style="display:flex">${fullSequence}</div>
+      <div style="display:flex" aria-hidden="true">${fullSequence}</div>
+    `;
+    track.style.animationDuration = `${Math.max(65, (unitWidth * repeats) / 35)}s`;
+  }
+
+  async function loadSkyTicker() {
+    try {
+      const res = await fetch('/api/astrology/current-transits');
+      const json = await res.json();
+      if (json?.success && json?.data?.planets) {
+        renderTicker(json.data.planets);
+      }
+    } catch (_) {}
+  }
+
+  initStarCursor();
+  initEditModal();
+  observeScrollReveals();
+  calculateAndRender(getQueryPayload());
+  loadSkyTicker();
+})();

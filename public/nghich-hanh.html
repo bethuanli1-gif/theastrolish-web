@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHU KỲ NGHỊCH HÀNH THIÊN HÀ — THE ASTROLISH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="/theme-gamecore.css" />
+</head>
+<body class="gc-retro-page">
+
+  <!-- Con trỏ chuột hình ngôi sao thoi nhọn (Star Diamond Cursor) -->
+  <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" class="star-cursor-svg">
+      <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#FFFFFF"/>
+      <circle cx="12" cy="12" r="2.2" fill="#19B5FF"/>
+    </svg>
+  </div>
+
+  <!-- Ticker Marquee 100vw: Đồng bộ dữ liệu Live Sky Ephemeris -->
+  <div class="gc-ticker" id="gcTicker" role="marquee" aria-label="Vị trí các hành tinh hiện tại">
+    <div class="gc-ticker__track" id="gcTickerTrack"></div>
+  </div>
+
+  <!-- Thanh điều hướng full-bleed tràn viền -->
+  <header class="rp-topbar">
+    <a href="/" class="rp-brand">
+      <span>THE ASTROLISH</span>
+    </a>
+    <nav class="rp-nav" aria-label="Điều hướng">
+      <a href="/" class="rp-nav__link">← TRẠM CHÍNH</a>
+      <span class="rp-nav__today" id="rpTodayBadge">HÔM NAY · --/--/----</span>
+    </nav>
+  </header>
+
+  <main class="rp-main">
+    <!-- HERO CENTER: Chữ tiêu đề lớn nằm PHÍA SAU khối hành tinh 3D chính giữa, subheader tách biệt bên dưới -->
+    <section class="rp-hero-center">
+      <div class="rp-kicker rp-reveal">
+        <span class="gc-live-dot"></span> SWISS EPHEMERIS · THEO DÕI QUỸ ĐẠO THỜI GIAN THỰC
+      </div>
+
+      <!-- Sân khấu kết hợp: Header Text ở lớp sau (z-index:1) + Khối 3D chính giữa ở lớp trước (z-index:3) -->
+      <div class="rp-stage-stack">
+        <h1 class="rp-title-behind">
+          <span>CHU KỲ NGHỊCH HÀNH</span>
+          <em>THIÊN HÀ</em>
+        </h1>
+
+        <div class="rp-hero__stage" id="rpHeroStage3D">
+          <div class="gc-hero-orb-wrap rp-orb-wrap">
+            <div class="gc-hero-neon-aura rp-aura-crisp"></div>
+            <img id="gcHeroImg" class="gc-hero-img" src="/planets/[Home]-Saturn.png" alt="Hành tinh 3D" draggable="false" />
+            <canvas
+              id="gcHeroCanvas"
+              class="gc-hero-canvas"
+              data-planet="saturn"
+              data-interactive="false"
+              aria-label="Mô hình 3D hành tinh tự quay"
+            ></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subheader tách biệt rõ ràng bên dưới sân khấu 3D, không bị tiêu đề đè lên -->
+      <p class="rp-lead-center rp-reveal" style="--rp-delay: 80ms">
+        Khi một hành tinh đi chậm lại và đảo chiều biểu kiến trên bầu trời, vũ trụ mở ra khoảng lặng để chiêm nghiệm, tái cấu trúc và hoàn thiện những chu kỳ còn dang dở.
+      </p>
+
+      <!-- Dải chỉ số tổng quan phẳng căn giữa -->
+      <div class="rp-stats-bar rp-reveal" style="--rp-delay: 140ms">
+        <div class="rp-stat-item">
+          <span class="rp-stat__num is-neon" id="rpStatCurrentNum">00</span>
+          <span class="rp-stat__label">ĐANG NGHỊCH HÀNH<br/>NGAY LÚC NÀY</span>
+        </div>
+        <div class="rp-stat-item">
+          <span class="rp-stat__num is-gold" id="rpStatUpcomingNum">4</span>
+          <span class="rp-stat__label">HÀNH TINH<br/>SẮP NGHỊCH HÀNH</span>
+        </div>
+        <div class="rp-stat-item">
+          <span class="rp-stat__num" id="rpStatTotalNum">12</span>
+          <span class="rp-stat__label">THÁNG THEO DÕI<br/>LỊCH TRÌNH</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHUNG TRƯỢT STACKING: Phần 01 ghim lại (sticky), Phần 02 trượt lên đè & che khuất Phần 01 khi cuộn xuống -->
+    <div class="rp-stack-container">
+      <!-- PHẦN 01: STICKY LAYER 1 -->
+      <section class="rp-section rp-split-section rp-stack-panel rp-stack-panel--1">
+        <aside class="rp-split-aside">
+          <div class="rp-sticky-box rp-reveal">
+            <h2 class="rp-sec-title">Đang Nghịch Hành Hiện Tại</h2>
+            <p class="rp-sec-sub">Các thiên thể đang di chuyển lùi biểu kiến trên hoàng đạo ngay thời điểm này.</p>
+            <div class="rp-aside-pill is-neon" id="rpAsideCurrentCount">ĐANG ĐỒNG BỘ...</div>
+          </div>
+        </aside>
+
+        <div class="rp-split-content">
+          <div id="rpCurrentGrid" class="rp-cards-grid">
+            <div class="rp-loading">✦ Đang đồng bộ dữ liệu thiên văn...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PHẦN 02: OVERLAY LAYER 2 (Cuộn xuống sẽ đè lên che khuất Phần 01, cuộn lên lộ ra Phần 01) -->
+      <section class="rp-section rp-split-section rp-stack-panel rp-stack-panel--2">
+        <aside class="rp-split-aside">
+          <div class="rp-sticky-box rp-reveal">
+            <h2 class="rp-sec-title">Sắp Nghịch Hành Trong 6 Tháng Tới</h2>
+            <p class="rp-sec-sub">Lịch đếm ngược các đợt nghịch hành mới sẽ bắt đầu trong 180 ngày kế tiếp.</p>
+            <div class="rp-aside-pill is-gold" id="rpAsideUpcomingCount">ĐANG ĐỒNG BỘ...</div>
+          </div>
+        </aside>
+
+        <div class="rp-split-content">
+          <div id="rpUpcomingGrid" class="rp-cards-grid">
+            <div class="rp-loading">✦ Đang tính toán chu kỳ 6 tháng tới...</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- PHẦN 03: LỊCH TRÌNH NGHỊCH HÀNH 12 THÁNG KẾ TIẾP (Retrograde Timeline) -->
+    <section class="rp-section rp-section--timeline">
+      <div class="rp-sec-header rp-sec-header--spread rp-reveal">
+        <div class="rp-sec-header__left">
+          <div>
+            <h2 class="rp-sec-title" id="rpTimelineTitle">Lịch Trình Nghịch Hành 12 Tháng Kế Tiếp</h2>
+            <p class="rp-sec-sub">Khung thời gian 12 tháng tự động cập nhật · Rê chuột lên thanh chu kỳ để xem tọa độ cung hoàng đạo</p>
+          </div>
+        </div>
+        <div class="rp-legend">
+          <span><i class="rp-legend__pill is-live"></i> Đang diễn ra</span>
+          <span><i class="rp-legend__pill"></i> Chu kỳ trong năm</span>
+          <span><i class="rp-legend__line"></i> Hôm nay</span>
+        </div>
+      </div>
+
+      <div id="rpTimelineContainer" class="rp-timeline rp-reveal">
+        <div class="rp-loading">✦ Đang dựng biểu đồ Timeline 12 tháng...</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/nghich-hanh.js"></script>
+  <script type="module" src="/planets-3d/planet-viewer.js"></script>
+</body>
+</html>
