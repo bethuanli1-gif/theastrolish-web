@@ -426,9 +426,10 @@
     const idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === emailKey);
     const normalized = {
       uid: accObj.uid || '',
-      name: accObj.name || 'Khách Lữ Hành',
+      name: accObj.name || (accObj.role === 'admin' ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
       email: emailKey,
       role: accObj.role || 'customer',
+      registeredVia: accObj.registeredVia || (accObj.role === 'admin' ? 'firebase-console' : 'web'),
       createdAt: accObj.createdAt || new Date().toISOString(),
       charts: Array.isArray(accObj.charts) ? accObj.charts.slice(0, MAX_CHARTS_PER_USER) : []
     };
@@ -468,9 +469,10 @@
         fb.doc(fb.db, 'users', emailKey),
         {
           uid: accObj.uid || '',
-          name: accObj.name || 'Khách Lữ Hành',
+          name: accObj.name || (accObj.role === 'admin' ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
           email: emailKey,
           role: accObj.role || 'customer',
+          registeredVia: accObj.registeredVia || (accObj.role === 'admin' ? 'firebase-console' : 'web'),
           charts: (accObj.charts || []).slice(0, MAX_CHARTS_PER_USER),
           updatedAt: fb.serverTimestamp()
         },
@@ -496,11 +498,13 @@
         const d = docSnap.data();
         if (d && d.email) {
           const emailKey = d.email.toLowerCase();
+          const isConsoleAdmin = d.role === 'admin' || d.registeredVia === 'firebase-console';
           mapByEmail.set(emailKey, {
             uid: d.uid || '',
-            name: d.name || 'Khách Lữ Hành',
+            name: d.name || (isConsoleAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
             email: emailKey,
-            role: d.role || 'customer',
+            role: isConsoleAdmin ? 'admin' : 'customer',
+            registeredVia: d.registeredVia || (isConsoleAdmin ? 'firebase-console' : 'web'),
             charts: Array.isArray(d.charts) ? d.charts.slice(0, MAX_CHARTS_PER_USER) : []
           });
         }
@@ -513,16 +517,23 @@
   async function syncSingleUserFromFirebase(fbUser, preferredName = '') {
     if (!fbUser || !fbUser.email) return null;
     const emailKey = fbUser.email.toLowerCase();
-    const fallbackName = preferredName || fbUser.displayName || emailKey.split('@')[0] || 'Khách Lữ Hành';
+    const localAcc = loadAccounts().find((a) => a.email && a.email.toLowerCase() === emailKey);
+    const isLocalWebCustomer = localAcc && localAcc.registeredVia === 'web' && localAcc.role !== 'admin';
+    const defaultRole = isLocalWebCustomer ? 'customer' : 'admin';
+    const fallbackName =
+      preferredName ||
+      fbUser.displayName ||
+      (defaultRole === 'admin' ? 'Quản Trị Viên' : emailKey.split('@')[0] || 'Khách Lữ Hành');
     const fb = await waitForFirebase();
 
     let accObj = {
       uid: fbUser.uid || '',
       name: fallbackName,
       email: emailKey,
-      role: 'customer',
+      role: defaultRole,
+      registeredVia: defaultRole === 'admin' ? 'firebase-console' : 'web',
       createdAt: new Date().toISOString(),
-      charts: []
+      charts: localAcc?.charts || []
     };
 
     if (fb && fb.db && fb.getDoc) {
@@ -531,19 +542,39 @@
         const snap = await fb.getDoc(userRef);
         if (snap.exists()) {
           const d = snap.data() || {};
+          // Mọi tài khoản tạo trực tiếp trên Firebase Console (không phải đăng ký qua form web) luôn có quyền Admin ngay lập tức
+          const isConsoleAdmin = d.role === 'admin' || d.registeredVia !== 'web';
+          const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
+          const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
+          const resolvedName =
+            preferredName ||
+            (isConsoleAdmin && (!d.name || d.name === 'Khách Lữ Hành' || d.name === emailKey.split('@')[0])
+              ? fbUser.displayName || 'Quản Trị Viên'
+              : d.name || fallbackName);
+
           accObj = {
             uid: fbUser.uid || d.uid || '',
-            name: preferredName || d.name || fallbackName,
+            name: resolvedName,
             email: emailKey,
-            role: d.role || 'customer',
+            role: resolvedRole,
+            registeredVia: resolvedVia,
             createdAt: d.createdAt || accObj.createdAt,
             charts: Array.isArray(d.charts) ? d.charts.slice(0, MAX_CHARTS_PER_USER) : []
           };
-          if ((preferredName && preferredName !== d.name) || (!d.uid && fbUser.uid)) {
+
+          if (
+            d.role !== resolvedRole ||
+            d.registeredVia !== resolvedVia ||
+            d.name !== resolvedName ||
+            (!d.uid && fbUser.uid)
+          ) {
             await syncAccountToFirebase(accObj);
           }
         } else {
-          // Tài khoản được tạo trực tiếp từ Firebase Console -> khởi tạo hồ sơ Firestore để đồng bộ lá số
+          // Tài khoản được tạo trực tiếp từ Firebase Console Authentication -> cấp quyền Admin ngay lập tức
+          accObj.role = 'admin';
+          accObj.registeredVia = 'firebase-console';
+          accObj.name = preferredName || fbUser.displayName || 'Quản Trị Viên';
           await syncAccountToFirebase(accObj);
         }
       } catch (_) {}
@@ -572,6 +603,10 @@
         localStorage.removeItem(ACC_SESSION_KEY);
       }
     } catch (_) {}
+    const dockLabel = $('gcMyChartDockLabel');
+    if (dockLabel) {
+      dockLabel.textContent = userObj && userObj.role === 'admin' ? 'QUẢN TRỊ (ADMIN)' : 'BẢN ĐỒ SAO CỦA TÔI';
+    }
     syncSaveCheckboxHint();
   }
 
@@ -743,20 +778,35 @@
         });
       });
 
+      const adminShortcutHTML = `
+        <div class="gc-acc-card" style="border-color: rgba(244, 180, 26, 0.45); background: rgba(244, 180, 26, 0.06); margin-bottom: 14px;">
+          <div class="gc-acc-card__info">
+            <strong style="color: #f4b41a;">✦ TRANG QUẢN TRỊ ĐƠN ĐĂNG KÝ GIẢI MÃ (ADMIN DASHBOARD)</strong>
+            <span>Quản lý danh sách đơn đăng ký, doanh thu và cập nhật trạng thái xử lý đơn hàng.</span>
+          </div>
+          <a href="/admin.html" class="gc-acc-open-chart" style="text-decoration: none; display: inline-flex; align-items: center;">MỞ DASHBOARD →</a>
+        </div>
+      `;
+
       if (!accounts.length) {
-        savedList.innerHTML = `<div class="gc-acc-empty">Chưa có tài khoản khách hàng nào đăng ký lưu dữ liệu sinh.</div>`;
+        savedList.innerHTML = `
+          ${adminShortcutHTML}
+          <div class="gc-acc-empty">Chưa có tài khoản khách hàng nào đăng ký lưu dữ liệu sinh.</div>
+        `;
         return;
       }
 
       savedList.innerHTML = `
+        ${adminShortcutHTML}
         <div class="gc-acc-section-head">DANH SÁCH KHÁCH HÀNG &amp; HỒ SƠ ĐÃ LƯU (${accounts.length} TÀI KHOẢN · ${allCharts.length} LÁ SỐ)</div>
         ${accounts
           .map((acc) => {
             const charts = acc.charts || [];
+            const roleTag = acc.role === 'admin' ? ' · <b style="color:#f4b41a">ADMIN</b>' : '';
             return `
               <div class="gc-acc-card">
                 <div class="gc-acc-card__info">
-                  <strong>${acc.name} <small>(${acc.email})</small></strong>
+                  <strong>${acc.name} <small>(${acc.email}${roleTag})</small></strong>
                   <span>Đã lưu ${charts.length} hồ sơ bản đồ sao</span>
                   ${charts
                     .map(
@@ -984,9 +1034,9 @@
         const accObj = await syncSingleUserFromFirebase(cred.user);
         const activeUser = {
           uid: cred.user.uid,
-          name: accObj?.name || cred.user.displayName || 'Khách Lữ Hành',
+          name: accObj?.name || cred.user.displayName || 'Quản Trị Viên',
           email: accObj?.email || (cred.user.email || email).toLowerCase(),
-          role: accObj?.role || 'customer'
+          role: accObj?.role || 'admin'
         };
         setActiveUser(activeUser);
         if (await completePendingBirthRedirect(activeUser.email)) return;
@@ -1040,6 +1090,7 @@
           name: name || 'Khách Lữ Hành',
           email: emailKey,
           role: 'customer',
+          registeredVia: 'web',
           createdAt: new Date().toISOString(),
           charts: []
         };

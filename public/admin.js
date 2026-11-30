@@ -29,13 +29,28 @@ function formatDate(timestamp) {
 }
 
 // 1. Theo dõi trạng thái đăng nhập
+const ACC_SESSION_KEY = 'astrolish_active_user_v1';
 onAuthStateChanged(auth, (user) => {
   if (user) {
+    try {
+      localStorage.setItem(
+        ACC_SESSION_KEY,
+        JSON.stringify({
+          uid: user.uid,
+          name: user.displayName || 'Quản Trị Viên',
+          email: (user.email || '').toLowerCase(),
+          role: 'admin'
+        })
+      );
+    } catch (_) {}
     $('authSection').style.display = 'none';
     $('dashboardSection').style.display = 'block';
     $('adminUserEmail').textContent = user.email;
     loadRegistrations();
   } else {
+    try {
+      localStorage.removeItem(ACC_SESSION_KEY);
+    } catch (_) {}
     $('authSection').style.display = 'block';
     $('dashboardSection').style.display = 'none';
   }
