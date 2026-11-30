@@ -1,0 +1,267 @@
+/* ==========================================================================
+   THE ASTROLISH — TRẠM THEO DÕI ĐƠN HÀNG GIẢI MÃ BẢN ĐỒ SAO (/theo-doi-don-hang.html)
+   Hiển thị thông tin khách hàng đã gửi đăng ký & trạng thái giải mã
+   ========================================================================== */
+
+import { db, doc, getDoc } from './firebase-config.js';
+
+(function () {
+  'use strict';
+
+  const MONO = '\uFE0E';
+  const BASE_PRICE = 399000;
+  const LOCAL_REGISTRATIONS_KEY = 'astrolish_registrations_v1';
+  const LAST_ORDER_KEY = 'astrolish_last_order_v1';
+
+  const $ = (id) => document.getElementById(id);
+
+  function formatVND(amount) {
+    return Number(amount || 0).toLocaleString('vi-VN') + ' VNĐ';
+  }
+
+  function formatDateVi(isoDate) {
+    if (!isoDate) return '—';
+    const parts = String(isoDate).split('-');
+    if (parts.length !== 3) return isoDate;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  /* ---------- 1. Con trỏ ngôi sao kim cương ---------- */
+  function initStarCursor() {
+    const cursor = $('starCursor');
+    if (!cursor || window.matchMedia('(hover: none)').matches) return;
+
+    window.addEventListener('mousemove', (e) => {
+      cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      if (!cursor.classList.contains('is-visible')) cursor.classList.add('is-visible');
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => cursor.classList.remove('is-visible'));
+    document.addEventListener('mouseenter', () => cursor.classList.add('is-visible'));
+
+    const hoverTargets = 'a, button, input, [role="button"]';
+    document.addEventListener('mouseover', (e) => {
+      if (e.target.closest(hoverTargets)) cursor.classList.add('is-hovering');
+    }, { passive: true });
+    document.addEventListener('mouseout', (e) => {
+      if (e.target.closest(hoverTargets)) cursor.classList.remove('is-hovering');
+    }, { passive: true });
+  }
+
+  /* ---------- 2. Đọc đơn hàng từ localStorage / sessionStorage / URL ---------- */
+  function loadLocalRegistrations() {
+    try {
+      const raw = localStorage.getItem(LOCAL_REGISTRATIONS_KEY);
+      if (raw) {
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) return list;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function findOrderLocally(queryStr) {
+    const list = loadLocalRegistrations();
+    const q = String(queryStr || '').trim().toLowerCase();
+
+    if (q) {
+      const normalizedCode = q.startsWith('#') ? q : `#${q}`;
+      const matched = list.find(
+        (item) =>
+          (item.invoiceCode && item.invoiceCode.toLowerCase() === q) ||
+          (item.invoiceCode && item.invoiceCode.toLowerCase() === normalizedCode) ||
+          (item.docId && item.docId.toLowerCase() === q) ||
+          (item.email && item.email.toLowerCase() === q)
+      );
+      if (matched) return matched;
+    }
+
+    try {
+      const sRaw = sessionStorage.getItem(LAST_ORDER_KEY) || localStorage.getItem(LAST_ORDER_KEY);
+      if (sRaw) return JSON.parse(sRaw);
+    } catch (_) {}
+
+    return list[0] || null;
+  }
+
+  /* ---------- 3. Render thông tin đơn hàng & tiến trình ---------- */
+  function updateStatusUI(status) {
+    const statusText = $('otStatusText');
+    const stepPayment = $('otStepPayment');
+    const stepReading = $('otStepReading');
+    const stepComplete = $('otStepComplete');
+
+    [stepPayment, stepReading, stepComplete].forEach((el) => {
+      if (!el) return;
+      el.classList.remove('is-done', 'is-active');
+    });
+
+    const st = status || 'payment_reported';
+    if (st === 'completed') {
+      if (statusText) statusText.textContent = '✦ ĐÃ HOÀN TẤT LUẬN GIẢI · ĐÃ GỬI KẾT QUẢ QUA EMAIL CỦA BẠN';
+      stepPayment?.classList.add('is-done');
+      stepReading?.classList.add('is-done');
+      stepComplete?.classList.add('is-done');
+    } else if (st === 'contacted') {
+      if (statusText) statusText.textContent = '✦ ĐÃ XÁC NHẬN THANH TOÁN · CHIÊM TINH GIA ĐANG LUẬN GIẢI BẢN ĐỒ SAO (07 – 14 NGÀY)';
+      stepPayment?.classList.add('is-done');
+      stepReading?.classList.add('is-active');
+    } else if (st === 'cancelled') {
+      if (statusText) statusText.textContent = 'ĐƠN ĐĂNG KÝ ĐÃ TẠM HỦY · LIÊN HỆ THE ASTROLISH NẾU CẦN HỖ TRỢ';
+    } else {
+      if (statusText) statusText.textContent = 'ĐÃ GHI NHẬN XÁC NHẬN THANH TOÁN · ĐANG ĐỐI SOÁT & KHỞI TẠO LỘ TRÌNH GIẢI MÃ';
+      stepPayment?.classList.add('is-active');
+    }
+  }
+
+  function renderOrder(order) {
+    if (!order) {
+      $('otInvoiceCode').textContent = 'CHƯA CÓ ĐƠN';
+      $('otCreatedDateLine').textContent = 'Chưa tìm thấy đơn đăng ký trên trình duyệt này. Bạn có thể nhập mã đơn ở thanh tra cứu bên dưới.';
+      return;
+    }
+
+    $('otInvoiceCode').textContent = order.invoiceCode || '#AST-000000';
+    $('otCreatedDateLine').textContent = `Thời điểm khởi tạo: ${order.createdDateText || 'Vừa xong'} · Thời gian trả kết quả dự kiến: 07 – 14 ngày`;
+    $('otFullName').textContent = order.fullName || 'Khách Lữ Hành Vũ Trụ';
+    $('otEmailPhone').textContent = `${order.email || '—'}${order.phone ? ` · ☎ ${order.phone}` : ''}`;
+    $('otBirthDateTime').textContent = `${formatDateVi(order.birthDate)} · ${order.birthTime || '—'}`;
+    $('otBirthPlace').textContent = order.birthPlace || '—';
+
+    const coordEl = $('otCoordSummary');
+    if (coordEl) {
+      coordEl.textContent = order.coordSummary ? `✦ Tọa độ thiên văn: ${order.coordSummary} · GMT+7` : '';
+    }
+
+    const noteBox = $('otNoteBox');
+    const noteText = $('otNoteText');
+    if (order.note && noteBox && noteText) {
+      noteBox.hidden = false;
+      noteText.textContent = order.note;
+    } else if (noteBox) {
+      noteBox.hidden = true;
+    }
+
+    const addons = Array.isArray(order.addons) ? order.addons : [];
+    const tbody = $('otItemsTbody');
+    if (tbody) {
+      const addonRows = addons
+        .map(
+          (a, idx) => `
+          <tr>
+            <td>${idx + 2}</td>
+            <td>
+              <span style="color: var(--neon-blue); font-family: var(--f-mono); font-size: 11px; text-transform: uppercase; display: block;">Chủ đề phụ mở rộng</span>
+              <strong>${a.title || a.code || 'Chủ đề phụ'}</strong>
+            </td>
+            <td class="is-right">${formatVND(a.price || 10000)}</td>
+          </tr>`
+        )
+        .join('');
+
+      tbody.innerHTML = `
+        <tr>
+          <td>1</td>
+          <td>
+            <span style="color: var(--gold); font-family: var(--f-mono); font-size: 11px; text-transform: uppercase; display: block;">Hạng mục tiêu chuẩn</span>
+            <strong>Giải mã chuyên sâu Bản Đồ Sao Cá Nhân (10 hành tinh, 12 cung nhà Placidus, Góc hợp &amp; Nghiệp quả)</strong>
+          </td>
+          <td class="is-right"><strong>${formatVND(BASE_PRICE)}</strong></td>
+        </tr>
+        ${addonRows}
+      `;
+    }
+
+    const total = order.grandTotal || BASE_PRICE + addons.length * 10000;
+    if ($('otGrandTotal')) {
+      $('otGrandTotal').textContent = formatVND(total);
+    }
+
+    updateStatusUI(order.status || 'payment_reported');
+  }
+
+  /* ---------- 4. Đồng bộ trạng thái mới nhất từ Firestore nếu có quyền đọc ---------- */
+  async function trySyncFromFirestore(order, docIdParam) {
+    const targetDocId = docIdParam || order?.docId;
+    if (!targetDocId) return;
+    try {
+      const snap = await getDoc(doc(db, 'registrations', targetDocId));
+      if (snap.exists()) {
+        const remote = snap.data();
+        renderOrder({
+          ...order,
+          ...remote,
+          docId: snap.id
+        });
+      }
+    } catch (_) {}
+  }
+
+  /* ---------- 5. Ticker thiên văn ---------- */
+  function renderTicker(planets) {
+    const track = $('gcTickerTrack');
+    if (!track) return;
+    const html =
+      planets
+        .map(
+          (p, i) =>
+            `<span class="gc-ticker__item"><b>${p.symbol}${MONO}</b> ${p.degree}°${String(p.minute).padStart(2, '0')}' <b>${p.signSymbol}${MONO}</b></span>` +
+            (i < planets.length - 1 ? `<span class="gc-ticker__sep">✦${MONO}</span>` : '')
+        )
+        .join('') + `<span class="gc-ticker__sep">✦${MONO}</span>`;
+
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'flex';
+    wrapper.innerHTML = html;
+    track.innerHTML = '';
+    track.appendChild(wrapper);
+
+    const unitWidth = wrapper.getBoundingClientRect().width || 1;
+    const repeats = Math.max(2, Math.ceil(window.innerWidth / unitWidth) + 1);
+    const fullSequence = html.repeat(repeats);
+
+    track.innerHTML = `
+      <div style="display:flex">${fullSequence}</div>
+      <div style="display:flex" aria-hidden="true">${fullSequence}</div>
+    `;
+    track.style.animationDuration = `${Math.max(65, (unitWidth * repeats) / 35)}s`;
+  }
+
+  async function loadSkyTicker() {
+    try {
+      const res = await fetch('/api/astrology/current-transits');
+      const json = await res.json();
+      if (json?.success && json?.data?.planets) {
+        renderTicker(json.data.planets);
+      }
+    } catch (_) {}
+  }
+
+  /* ---------- 6. Khởi chạy ---------- */
+  initStarCursor();
+  loadSkyTicker();
+
+  const params = new URLSearchParams(window.location.search);
+  const codeParam = params.get('code') || '';
+  const idParam = params.get('id') || '';
+
+  const initialOrder = findOrderLocally(codeParam || idParam);
+  renderOrder(initialOrder);
+  trySyncFromFirestore(initialOrder, idParam);
+
+  const lookupForm = $('otLookupForm');
+  if (lookupForm) {
+    lookupForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = $('otLookupInput')?.value?.trim() || '';
+      if (!q) return;
+      const found = findOrderLocally(q);
+      if (found) {
+        renderOrder(found);
+        trySyncFromFirestore(found, found.docId);
+      } else {
+        alert('Không tìm thấy đơn đăng ký khớp với mã hoặc email này trên thiết bị hiện tại.');
+      }
+    });
+  }
+})();

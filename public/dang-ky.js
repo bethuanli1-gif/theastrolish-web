@@ -11,9 +11,44 @@ import { db, collection, addDoc, doc, updateDoc, serverTimestamp } from './fireb
   const MONO = '\uFE0E';
   const BASE_PRICE = 399000;
   const ADDON_PRICE = 10000;
+  const LOCAL_REGISTRATIONS_KEY = 'astrolish_registrations_v1';
+  const LAST_ORDER_KEY = 'astrolish_last_order_v1';
   let currentRegistrationDocId = null;
+  let currentSavePromise = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function loadLocalRegistrations() {
+    try {
+      const raw = localStorage.getItem(LOCAL_REGISTRATIONS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function upsertLocalRegistration(orderRecord) {
+    if (!orderRecord || !orderRecord.invoiceCode) return;
+    try {
+      const list = loadLocalRegistrations();
+      const idx = list.findIndex(
+        (item) =>
+          (item.invoiceCode && item.invoiceCode === orderRecord.invoiceCode) ||
+          (orderRecord.docId && item.docId === orderRecord.docId)
+      );
+      const merged = idx !== -1 ? { ...list[idx], ...orderRecord } : orderRecord;
+      if (idx !== -1) {
+        list[idx] = merged;
+      } else {
+        list.unshift(merged);
+      }
+      localStorage.setItem(LOCAL_REGISTRATIONS_KEY, JSON.stringify(list));
+      localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(merged));
+      sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(merged));
+    } catch (_) {}
+  }
 
   function formatVND(amount) {
     return Number(amount || 0).toLocaleString('vi-VN') + ' VNĐ';
@@ -356,8 +391,26 @@ import { db, collection, addDoc, doc, updateDoc, serverTimestamp } from './fireb
       confirmBtn.addEventListener('click', async () => {
         confirmBtn.classList.add('is-confirmed');
         confirmBtn.disabled = true;
-        confirmBtn.innerHTML = '<span>✓ ĐÃ GỬI XÁC NHẬN THANH TOÁN</span>';
+        confirmBtn.innerHTML = '<span>⏳ ĐANG GHI NHẬN &amp; CHUYỂN TỚI TRẠM THEO DÕI...</span>';
         feedbackEl.hidden = false;
+
+        // Cập nhật trạng thái đã báo thanh toán vào bộ nhớ local ngay lập tức
+        upsertLocalRegistration({
+          invoiceCode,
+          status: 'payment_reported',
+          paymentReportedByCustomer: true,
+          paymentReportedAtIso: new Date().toISOString()
+        });
+
+        // Chờ quá trình tạo đơn Firestore hoàn tất (nếu đang chạy)
+        if (currentSavePromise) {
+          try {
+            await Promise.race([
+              currentSavePromise,
+              new Promise((resolve) => setTimeout(resolve, 3500))
+            ]);
+          } catch (_) {}
+        }
 
         if (currentRegistrationDocId) {
           try {
@@ -366,16 +419,47 @@ import { db, collection, addDoc, doc, updateDoc, serverTimestamp } from './fireb
               paymentReportedAt: serverTimestamp(),
               status: 'payment_reported'
             });
+            upsertLocalRegistration({
+              invoiceCode,
+              docId: currentRegistrationDocId,
+              syncedToFirestore: true,
+              status: 'payment_reported'
+            });
           } catch (_) {}
         }
+
+        const qs = new URLSearchParams({
+          code: invoiceCode,
+          ...(currentRegistrationDocId ? { id: currentRegistrationDocId } : {})
+        }).toString();
+        window.location.href = `/theo-doi-don-hang.html?${qs}`;
       });
     }
 
     invoiceSection.hidden = false;
     invoiceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    // Tự động lưu đơn đăng ký vào Firestore
-    saveRegistrationToFirebase({
+    // Lưu toàn bộ đơn vào localStorage (không tự động xóa đơn cũ) & đồng bộ lên Firestore
+    const initialRecord = {
+      invoiceCode,
+      fullName: formData.name,
+      email: formData.email,
+      phone: formData.phone,
+      birthDate: formData.birthDate,
+      birthTime: formData.birthTime,
+      birthPlace: formData.birthPlace,
+      coordSummary: formData.coordSummary || '',
+      note: formData.note || '',
+      addons: selectedAddons,
+      grandTotal,
+      status: 'pending',
+      createdDateText: createdDate,
+      createdAtMs: Date.now(),
+      syncedToFirestore: false
+    };
+    upsertLocalRegistration(initialRecord);
+
+    currentSavePromise = saveRegistrationToFirebase({
       invoiceCode,
       customer: formData,
       addons: selectedAddons,
@@ -403,23 +487,29 @@ import { db, collection, addDoc, doc, updateDoc, serverTimestamp } from './fireb
         grandTotal: orderData.grandTotal,
         status: 'pending', // pending | payment_reported | contacted | completed | cancelled
         createdAt: serverTimestamp(),
+        createdAtMs: Date.now(),
         createdDateText: orderData.createdDate
       });
       currentRegistrationDocId = docRef.id;
+      upsertLocalRegistration({
+        invoiceCode: orderData.invoiceCode,
+        docId: docRef.id,
+        syncedToFirestore: true
+      });
 
       if (statusBox && msgEl) {
         statusBox.style.background = 'rgba(78, 205, 196, 0.12)';
         statusBox.style.borderColor = 'rgba(78, 205, 196, 0.45)';
         msgEl.style.color = '#4ecdc4';
-        msgEl.innerHTML = `✦ Đơn đăng ký đã được ghi nhận thành công trên hệ thống! Mã đơn: <strong>${orderData.invoiceCode}</strong>. Chúng mình sẽ liên hệ qua Email / Zalo để hướng dẫn bước tiếp theo.`;
+        msgEl.innerHTML = `✦ Đơn đăng ký đã được ghi nhận thành công trên hệ thống! Mã đơn: <strong>${orderData.invoiceCode}</strong>. Sau khi chuyển khoản MoMo, hãy bấm nút <strong>"Tôi đã hoàn tất thanh toán"</strong> bên dưới để theo dõi tiến trình giải mã.`;
       }
     } catch (err) {
       console.error('Lỗi khi lưu đơn:', err);
       if (statusBox && msgEl) {
-        statusBox.style.background = 'rgba(255, 107, 107, 0.1)';
-        statusBox.style.borderColor = 'rgba(255, 107, 107, 0.4)';
-        msgEl.style.color = '#ff6b6b';
-        msgEl.innerHTML = `⚠️ Hóa đơn đã được tạo. Bạn hãy chụp màn hình hóa đơn này và gửi cho The Astrolish nhé! (Chi tiết lỗi: ${err.message || 'Mạng bận'})`;
+        statusBox.style.background = 'rgba(244, 180, 26, 0.12)';
+        statusBox.style.borderColor = 'rgba(244, 180, 26, 0.45)';
+        msgEl.style.color = '#f4b41a';
+        msgEl.innerHTML = `✦ Mã đơn <strong>${orderData.invoiceCode}</strong> đã được khởi tạo và lưu trữ trên thiết bị. Sau khi chuyển khoản MoMo, hãy bấm <strong>"Tôi đã hoàn tất thanh toán"</strong> bên dưới để mở trang theo dõi đơn hàng.`;
       }
     }
   }

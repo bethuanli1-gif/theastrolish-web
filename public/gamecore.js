@@ -586,7 +586,12 @@
 
     const saved = upsertLocalAccount(accObj) || accObj;
     if (saved.role === 'admin') {
-      await pullAllAccountsFromFirebase();
+      // Tải danh sách tài khoản chạy ngầm để không làm chậm bước đăng nhập của Admin
+      pullAllAccountsFromFirebase().then(() => {
+        if (accModal && accModal.classList.contains('is-open')) {
+          renderAccountDashboard();
+        }
+      });
     }
     return saved;
   }

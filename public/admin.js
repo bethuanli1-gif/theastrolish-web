@@ -6,12 +6,47 @@ import {
   onAuthStateChanged, 
   signOut,
   collection, 
+  addDoc,
   getDocs, 
   doc, 
   updateDoc, 
-  query, 
-  orderBy 
+  deleteDoc,
+  serverTimestamp
 } from './firebase-config.js';
+
+const LOCAL_REGISTRATIONS_KEY = 'astrolish_registrations_v1';
+const LAST_ORDER_KEY = 'astrolish_last_order_v1';
+
+function loadLocalRegistrations() {
+  const map = new Map();
+  try {
+    const raw = localStorage.getItem(LOCAL_REGISTRATIONS_KEY);
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) {
+        list.forEach((item) => {
+          if (item && item.invoiceCode) map.set(item.invoiceCode, item);
+        });
+      }
+    }
+  } catch (_) {}
+  try {
+    const lastRaw = localStorage.getItem(LAST_ORDER_KEY) || sessionStorage.getItem(LAST_ORDER_KEY);
+    if (lastRaw) {
+      const lastItem = JSON.parse(lastRaw);
+      if (lastItem && lastItem.invoiceCode && !map.has(lastItem.invoiceCode)) {
+        map.set(lastItem.invoiceCode, lastItem);
+      }
+    }
+  } catch (_) {}
+  return Array.from(map.values());
+}
+
+function saveLocalRegistrations(list) {
+  try {
+    localStorage.setItem(LOCAL_REGISTRATIONS_KEY, JSON.stringify(list));
+  } catch (_) {}
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -44,13 +79,20 @@ function formatVND(amount) {
   return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
 }
 
-function formatDate(timestamp) {
-  if (!timestamp) return '—';
+function formatDate(timestamp, fallbackText = '') {
+  if (!timestamp) return fallbackText || '—';
   if (timestamp.toDate) {
     const d = timestamp.toDate();
     return d.toLocaleString('vi-VN');
   }
   return timestamp;
+}
+
+function getOrderTimestampMs(data) {
+  if (data?.createdAt?.toMillis) return data.createdAt.toMillis();
+  if (typeof data?.createdAtMs === 'number') return data.createdAtMs;
+  if (data?.createdAt?.seconds) return data.createdAt.seconds * 1000;
+  return 0;
 }
 
 // 1. Theo dõi trạng thái đăng nhập
@@ -116,95 +158,208 @@ $('refreshBtn')?.addEventListener('click', () => {
   loadRegistrations();
 });
 
-// 5. Tải danh sách đơn đăng ký
+// 5. Tải danh sách đơn đăng ký (Kết hợp Firestore & LocalStorage dự phòng, không bỏ sót đơn thiếu createdAt)
 async function loadRegistrations() {
   const tbody = $('registrationsTbody');
-  tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: #94a3b8;">Đang làm mới danh sách đơn...</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--admin-text-muted);">Đang làm mới danh sách đơn...</td></tr>`;
 
-  try {
-    const q = query(collection(db, 'registrations'), orderBy('createdAt', 'desc'));
-    const snapshot = await getDocs(q);
-
-    let totalOrders = 0;
-    let pendingOrders = 0;
-    let completedOrders = 0;
-    let totalRevenue = 0;
-
-    if (snapshot.empty) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: #94a3b8;">Chưa có đơn đăng ký nào trên hệ thống.</td></tr>`;
-      updateStats(0, 0, 0, 0);
-      return;
+  const mergedMap = new Map();
+  const localOrders = loadLocalRegistrations();
+  localOrders.forEach((loc) => {
+    const key = loc.invoiceCode || loc.docId;
+    if (key) {
+      mergedMap.set(key, { ...loc, _isLocalOnly: !loc.docId });
     }
+  });
 
-    let rowsHTML = '';
+  let firestoreError = null;
+  try {
+    // Tải toàn bộ collection registrations không dùng orderBy('createdAt') để tránh việc Firestore ẩn các đơn thiếu trường createdAt
+    const snapshot = await getDocs(collection(db, 'registrations'));
+    const remoteCodes = new Set();
+
     snapshot.forEach((docSnap) => {
-      const data = docSnap.data();
+      const data = docSnap.data() || {};
       const docId = docSnap.id;
-      totalOrders++;
-      const currentStatus = data.status || 'pending';
-      if (currentStatus === 'pending') pendingOrders++;
-      if (currentStatus === 'completed') completedOrders++;
-      totalRevenue += Number(data.grandTotal || 0);
+      const key = data.invoiceCode || docId;
+      remoteCodes.add(key);
 
-      const addons = Array.isArray(data.addons) ? data.addons : [];
-      const addonsHTML = addons.length > 0 
-        ? addons.map(a => `<span class="addon-tag">${a.title || a.id} (+${formatVND(a.price)})</span>`).join('') 
-        : '<span style="color: var(--admin-text-muted);">Gói cơ bản (không chọn phụ)</span>';
-
-      rowsHTML += `
-        <tr data-id="${docId}">
-          <td>
-            <strong style="color: var(--admin-accent); font-family: var(--f-mono);">${data.invoiceCode || docId.slice(0, 8)}</strong><br>
-            <small style="color: var(--admin-text-muted);">${formatDate(data.createdAt)}</small>
-          </td>
-          <td>
-            <strong>${data.fullName || 'Khách'}</strong><br>
-            <small style="color: var(--admin-text-dim);">✉ ${data.email || '—'}</small><br>
-            <small style="color: var(--admin-text-dim);">☎ ${data.phone || '—'}</small>
-          </td>
-          <td>
-            <span>${data.birthDate || '—'} · ${data.birthTime || '—'}</span><br>
-            <small style="color: var(--admin-text-muted);">📍 ${data.birthPlace || '—'}</small>
-            ${data.note ? `<br><small style="color: var(--admin-gold);"><i>Ghi chú: ${data.note}</i></small>` : ''}
-          </td>
-          <td>${addonsHTML}</td>
-          <td>
-            <strong style="color: var(--admin-gold);">${formatVND(data.grandTotal)}</strong>
-          </td>
-          <td>
-            <select class="status-select" data-doc-id="${docId}">
-              <option value="pending" ${currentStatus === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
-              <option value="contacted" ${currentStatus === 'contacted' ? 'selected' : ''}>Đã liên hệ</option>
-              <option value="completed" ${currentStatus === 'completed' ? 'selected' : ''}>Đã hoàn thành</option>
-              <option value="cancelled" ${currentStatus === 'cancelled' ? 'selected' : ''}>Đã hủy</option>
-            </select>
-          </td>
-        </tr>
-      `;
-    });
-
-    tbody.innerHTML = rowsHTML;
-    updateStats(totalOrders, pendingOrders, completedOrders, totalRevenue);
-
-    // Gắn sự kiện thay đổi trạng thái
-    document.querySelectorAll('.status-select').forEach(select => {
-      select.addEventListener('change', async (e) => {
-        const docId = e.target.getAttribute('data-doc-id');
-        const newStatus = e.target.value;
-        try {
-          await updateDoc(doc(db, 'registrations', docId), { status: newStatus });
-          // Tải lại thống kê
-          loadRegistrations();
-        } catch (err) {
-          alert('Không thể cập nhật trạng thái: ' + err.message);
-        }
+      const existingLocal = mergedMap.get(key) || {};
+      mergedMap.set(key, {
+        ...existingLocal,
+        ...data,
+        docId,
+        _isLocalOnly: false
       });
     });
 
+    // Tự động đẩy các đơn mới chỉ lưu ở local lên Firestore khi Admin đang đăng nhập
+    for (const loc of localOrders) {
+      const key = loc.invoiceCode;
+      if (key && !remoteCodes.has(key)) {
+        try {
+          const docRef = await addDoc(collection(db, 'registrations'), {
+            invoiceCode: loc.invoiceCode,
+            fullName: loc.fullName || 'Khách',
+            email: loc.email || '',
+            phone: loc.phone || '',
+            birthDate: loc.birthDate || '',
+            birthTime: loc.birthTime || '',
+            birthPlace: loc.birthPlace || '',
+            coordSummary: loc.coordSummary || '',
+            note: loc.note || '',
+            addons: Array.isArray(loc.addons) ? loc.addons : [],
+            grandTotal: Number(loc.grandTotal || 399000),
+            status: loc.status || 'pending',
+            createdDateText: loc.createdDateText || '',
+            createdAtMs: loc.createdAtMs || Date.now(),
+            createdAt: serverTimestamp()
+          });
+          loc.docId = docRef.id;
+          loc.syncedToFirestore = true;
+          mergedMap.set(key, { ...loc, docId: docRef.id, _isLocalOnly: false });
+        } catch (_) {}
+      }
+    }
+    saveLocalRegistrations(Array.from(mergedMap.values()));
   } catch (err) {
-    console.error('Lỗi tải registrations:', err);
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--admin-red);">Lỗi khi tải dữ liệu: ${err.message}. Kiểm tra xem Firestore Database đã được bật chưa nhé.</td></tr>`;
+    console.error('Lỗi tải registrations từ Firestore:', err);
+    firestoreError = err;
   }
+
+  const allOrders = Array.from(mergedMap.values()).sort(
+    (a, b) => getOrderTimestampMs(b) - getOrderTimestampMs(a)
+  );
+
+  let totalOrders = 0;
+  let pendingOrders = 0;
+  let completedOrders = 0;
+  let totalRevenue = 0;
+
+  if (allOrders.length === 0) {
+    const errNote = firestoreError
+      ? `<br><small style="color: var(--admin-red);">Lưu ý Firestore: ${firestoreError.message}</small>`
+      : '';
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--admin-text-muted);">Chưa có đơn đăng ký nào trên hệ thống.${errNote}</td></tr>`;
+    updateStats(0, 0, 0, 0);
+    return;
+  }
+
+  let rowsHTML = '';
+  allOrders.forEach((data) => {
+    const docId = data.docId || '';
+    const invoiceCode = data.invoiceCode || (docId ? docId.slice(0, 8) : '#AST');
+    totalOrders++;
+    const currentStatus = data.status || 'pending';
+    if (currentStatus === 'pending' || currentStatus === 'payment_reported') pendingOrders++;
+    if (currentStatus === 'completed') completedOrders++;
+    totalRevenue += Number(data.grandTotal || 0);
+
+    const addons = Array.isArray(data.addons) ? data.addons : [];
+    const addonsHTML = addons.length > 0
+      ? addons.map((a) => `<span class="addon-tag">${a.title || a.code || a.id} (+${formatVND(a.price)})</span>`).join('')
+      : '<span style="color: var(--admin-text-muted);">Gói tiêu chuẩn (không chọn phụ)</span>';
+
+    const paidBadge =
+      currentStatus === 'payment_reported' || data.paymentReportedByCustomer
+        ? `<div style="margin-top: 4px;"><span class="badge-status badge-contacted">✓ Khách đã báo thanh toán</span></div>`
+        : '';
+
+    rowsHTML += `
+      <tr data-id="${docId}" data-code="${invoiceCode}">
+        <td>
+          <strong style="color: var(--admin-accent); font-family: var(--f-mono);">${invoiceCode}</strong>
+          ${paidBadge}
+          <small style="color: var(--admin-text-muted); display: block; margin-top: 3px;">${formatDate(data.createdAt, data.createdDateText)}</small>
+        </td>
+        <td>
+          <strong>${data.fullName || 'Khách'}</strong><br>
+          <small style="color: var(--admin-text-dim);">✉ ${data.email || '—'}</small><br>
+          <small style="color: var(--admin-text-dim);">☎ ${data.phone || '—'}</small>
+        </td>
+        <td>
+          <span>${data.birthDate || '—'} · ${data.birthTime || '—'}</span><br>
+          <small style="color: var(--admin-text-muted);">📍 ${data.birthPlace || '—'}</small>
+          ${data.note ? `<br><small style="color: var(--admin-gold);"><i>Ghi chú: ${data.note}</i></small>` : ''}
+        </td>
+        <td>${addonsHTML}</td>
+        <td>
+          <strong style="color: var(--admin-gold);">${formatVND(data.grandTotal)}</strong>
+        </td>
+        <td>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <select class="status-select" data-doc-id="${docId}" data-code="${invoiceCode}">
+              <option value="pending" ${currentStatus === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
+              <option value="payment_reported" ${currentStatus === 'payment_reported' ? 'selected' : ''}>Đã báo thanh toán</option>
+              <option value="contacted" ${currentStatus === 'contacted' ? 'selected' : ''}>Đã liên hệ / Đang giải mã</option>
+              <option value="completed" ${currentStatus === 'completed' ? 'selected' : ''}>Đã hoàn thành</option>
+              <option value="cancelled" ${currentStatus === 'cancelled' ? 'selected' : ''}>Đã hủy</option>
+            </select>
+            <button type="button" class="admin-del-order-btn" data-doc-id="${docId}" data-code="${invoiceCode}" title="Xóa đơn này" style="padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(185,28,28,0.25); background: var(--admin-red-soft); color: var(--admin-red); font-size: 11px; font-weight: 600;">✕</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  });
+
+  tbody.innerHTML = rowsHTML;
+  updateStats(totalOrders, pendingOrders, completedOrders, totalRevenue);
+
+  // Gắn sự kiện thay đổi trạng thái
+  document.querySelectorAll('.status-select').forEach((select) => {
+    select.addEventListener('change', async (e) => {
+      const docId = e.target.getAttribute('data-doc-id');
+      const code = e.target.getAttribute('data-code');
+      const newStatus = e.target.value;
+
+      // Cập nhật trong localStorage
+      const localList = loadLocalRegistrations().map((item) =>
+        item.invoiceCode === code || (docId && item.docId === docId)
+          ? { ...item, status: newStatus }
+          : item
+      );
+      saveLocalRegistrations(localList);
+
+      if (docId) {
+        try {
+          await updateDoc(doc(db, 'registrations', docId), { status: newStatus });
+        } catch (err) {
+          alert('Đã lưu trạng thái trên thiết bị, nhưng chưa đồng bộ được Firestore: ' + err.message);
+        }
+      }
+      loadRegistrations();
+    });
+  });
+
+  // Gắn sự kiện xóa đơn khi Admin chủ động yêu cầu xóa
+  document.querySelectorAll('.admin-del-order-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const docId = btn.getAttribute('data-doc-id');
+      const code = btn.getAttribute('data-code');
+      if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn đơn ${code} không?`)) return;
+
+      const remaining = loadLocalRegistrations().filter(
+        (item) => item.invoiceCode !== code && (!docId || item.docId !== docId)
+      );
+      saveLocalRegistrations(remaining);
+      try {
+        const lastRaw = localStorage.getItem(LAST_ORDER_KEY);
+        if (lastRaw && JSON.parse(lastRaw)?.invoiceCode === code) {
+          localStorage.removeItem(LAST_ORDER_KEY);
+          sessionStorage.removeItem(LAST_ORDER_KEY);
+        }
+      } catch (_) {}
+
+      if (docId) {
+        try {
+          await deleteDoc(doc(db, 'registrations', docId));
+        } catch (err) {
+          console.warn('Không thể xóa trên Firestore:', err);
+        }
+      }
+      loadRegistrations();
+    });
+  });
 }
 
 function updateStats(total, pending, completed, revenue) {
