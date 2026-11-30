@@ -15,6 +15,31 @@ import {
 
 const $ = (id) => document.getElementById(id);
 
+function initStarCursor() {
+  const cursor = $('starCursor');
+  if (!cursor || cursor.dataset.cursorBound || window.matchMedia('(hover: none)').matches) return;
+  cursor.dataset.cursorBound = '1';
+
+  window.addEventListener('mousemove', (e) => {
+    cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+    if (!cursor.classList.contains('is-visible')) {
+      cursor.classList.add('is-visible');
+    }
+  }, { passive: true });
+
+  document.addEventListener('mouseleave', () => cursor.classList.remove('is-visible'));
+  document.addEventListener('mouseenter', () => cursor.classList.add('is-visible'));
+
+  const hoverTargets = 'a, button, input, select, textarea, [role="button"], .stat-card, .admin-table tbody tr';
+  document.addEventListener('mouseover', (e) => {
+    if (e.target.closest(hoverTargets)) cursor.classList.add('is-hovering');
+  }, { passive: true });
+  document.addEventListener('mouseout', (e) => {
+    if (e.target.closest(hoverTargets)) cursor.classList.remove('is-hovering');
+  }, { passive: true });
+}
+initStarCursor();
+
 function formatVND(amount) {
   return Number(amount || 0).toLocaleString('vi-VN') + ' đ';
 }
@@ -124,27 +149,27 @@ async function loadRegistrations() {
       const addons = Array.isArray(data.addons) ? data.addons : [];
       const addonsHTML = addons.length > 0 
         ? addons.map(a => `<span class="addon-tag">${a.title || a.id} (+${formatVND(a.price)})</span>`).join('') 
-        : '<span style="color:#64748b;">Gói cơ bản (không chọn phụ)</span>';
+        : '<span style="color: var(--admin-text-muted);">Gói cơ bản (không chọn phụ)</span>';
 
       rowsHTML += `
         <tr data-id="${docId}">
           <td>
-            <strong style="color: #19b5ff; font-family: monospace;">${data.invoiceCode || docId.slice(0, 8)}</strong><br>
-            <small style="color: #64748b;">${formatDate(data.createdAt)}</small>
+            <strong style="color: var(--admin-accent); font-family: var(--f-mono);">${data.invoiceCode || docId.slice(0, 8)}</strong><br>
+            <small style="color: var(--admin-text-muted);">${formatDate(data.createdAt)}</small>
           </td>
           <td>
             <strong>${data.fullName || 'Khách'}</strong><br>
-            <small>✉ ${data.email || '—'}</small><br>
-            <small>☎ ${data.phone || '—'}</small>
+            <small style="color: var(--admin-text-dim);">✉ ${data.email || '—'}</small><br>
+            <small style="color: var(--admin-text-dim);">☎ ${data.phone || '—'}</small>
           </td>
           <td>
             <span>${data.birthDate || '—'} · ${data.birthTime || '—'}</span><br>
-            <small style="color: #94a3b8;">📍 ${data.birthPlace || '—'}</small>
-            ${data.note ? `<br><small style="color: #f4b41a;"><i>Ghi chú: ${data.note}</i></small>` : ''}
+            <small style="color: var(--admin-text-muted);">📍 ${data.birthPlace || '—'}</small>
+            ${data.note ? `<br><small style="color: var(--admin-gold);"><i>Ghi chú: ${data.note}</i></small>` : ''}
           </td>
           <td>${addonsHTML}</td>
           <td>
-            <strong style="color: #f4b41a;">${formatVND(data.grandTotal)}</strong>
+            <strong style="color: var(--admin-gold);">${formatVND(data.grandTotal)}</strong>
           </td>
           <td>
             <select class="status-select" data-doc-id="${docId}">
@@ -178,7 +203,7 @@ async function loadRegistrations() {
 
   } catch (err) {
     console.error('Lỗi tải registrations:', err);
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: #ff6b6b;">Lỗi khi tải dữ liệu: ${err.message}. Kiểm tra xem Firestore Database đã được bật chưa nhé.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--admin-red);">Lỗi khi tải dữ liệu: ${err.message}. Kiểm tra xem Firestore Database đã được bật chưa nhé.</td></tr>`;
   }
 }
 

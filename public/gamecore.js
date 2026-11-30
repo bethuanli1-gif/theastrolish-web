@@ -424,14 +424,16 @@
     const emailKey = accObj.email.toLowerCase();
     const accounts = loadAccounts();
     const idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === emailKey);
+    const role = accObj.role || 'customer';
+    const rawCharts = Array.isArray(accObj.charts) ? accObj.charts : [];
     const normalized = {
       uid: accObj.uid || '',
-      name: accObj.name || (accObj.role === 'admin' ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+      name: accObj.name || (role === 'admin' ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
       email: emailKey,
-      role: accObj.role || 'customer',
-      registeredVia: accObj.registeredVia || (accObj.role === 'admin' ? 'firebase-console' : 'web'),
+      role,
+      registeredVia: accObj.registeredVia || (role === 'admin' ? 'firebase-console' : 'web'),
       createdAt: accObj.createdAt || new Date().toISOString(),
-      charts: Array.isArray(accObj.charts) ? accObj.charts.slice(0, MAX_CHARTS_PER_USER) : []
+      charts: role === 'admin' ? rawCharts : rawCharts.slice(0, MAX_CHARTS_PER_USER)
     };
     if (idx === -1) {
       accounts.unshift(normalized);
@@ -465,15 +467,17 @@
     if (!fb || !fb.db) return false;
     try {
       const emailKey = accObj.email.toLowerCase();
+      const isAdmin = accObj.role === 'admin';
+      const chartsList = Array.isArray(accObj.charts) ? accObj.charts : [];
       await fb.setDoc(
         fb.doc(fb.db, 'users', emailKey),
         {
           uid: accObj.uid || '',
-          name: accObj.name || (accObj.role === 'admin' ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+          name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
           email: emailKey,
           role: accObj.role || 'customer',
-          registeredVia: accObj.registeredVia || (accObj.role === 'admin' ? 'firebase-console' : 'web'),
-          charts: (accObj.charts || []).slice(0, MAX_CHARTS_PER_USER),
+          registeredVia: accObj.registeredVia || (isAdmin ? 'firebase-console' : 'web'),
+          charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
           updatedAt: fb.serverTimestamp()
         },
         { merge: true }
@@ -505,7 +509,7 @@
             email: emailKey,
             role: isConsoleAdmin ? 'admin' : 'customer',
             registeredVia: d.registeredVia || (isConsoleAdmin ? 'firebase-console' : 'web'),
-            charts: Array.isArray(d.charts) ? d.charts.slice(0, MAX_CHARTS_PER_USER) : []
+            charts: Array.isArray(d.charts) ? (isConsoleAdmin ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : []
           });
         }
       });
@@ -559,7 +563,7 @@
             role: resolvedRole,
             registeredVia: resolvedVia,
             createdAt: d.createdAt || accObj.createdAt,
-            charts: Array.isArray(d.charts) ? d.charts.slice(0, MAX_CHARTS_PER_USER) : []
+            charts: Array.isArray(d.charts) ? (resolvedRole === 'admin' ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : []
           };
 
           if (
@@ -624,7 +628,9 @@
     if (!hint) return;
     if (user) {
       const count = getUserChartsCount(user.email);
-      if (count >= MAX_CHARTS_PER_USER) {
+      if (user.role === 'admin') {
+        hint.textContent = `(Admin: ${user.name || user.email} · Đã lưu ${count} bản đồ sao — không giới hạn số lượng)`;
+      } else if (count >= MAX_CHARTS_PER_USER) {
         hint.textContent = `(Tài khoản ${user.email} đã đạt giới hạn tối đa ${MAX_CHARTS_PER_USER}/${MAX_CHARTS_PER_USER} bản đồ sao. Hãy xóa bớt lá số cũ trong "Bản đồ sao của tôi" nếu muốn lưu lá số mới)`;
         if (saveCb) saveCb.checked = false;
       } else {
@@ -656,7 +662,8 @@
     }
 
     accounts[idx].charts = accounts[idx].charts || [];
-    if (accounts[idx].charts.length >= MAX_CHARTS_PER_USER) {
+    const isAdminAccount = accounts[idx].role === 'admin' || getActiveUser()?.role === 'admin';
+    if (!isAdminAccount && accounts[idx].charts.length >= MAX_CHARTS_PER_USER) {
       return {
         ok: false,
         reason: 'limit_reached',
@@ -771,6 +778,12 @@
     const accounts = loadAccounts();
 
     if (isAdmin) {
+      const newChartBtnEl = $('gcAccNewChartBtn');
+      if (newChartBtnEl) {
+        newChartBtnEl.textContent = '+ LẬP & LƯU LÁ SỐ MỚI (KHÔNG GIỚI HẠN)';
+        newChartBtnEl.classList.remove('is-disabled');
+      }
+
       const allCharts = [];
       accounts.forEach((acc) => {
         (acc.charts || []).forEach((c) => {

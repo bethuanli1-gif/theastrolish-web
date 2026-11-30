@@ -1,132 +1,275 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="admin-html">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>THE ASTROLISH — TRANG QUẢN TRỊ ADMIN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="/theme-gamecore.css">
   <style>
     :root {
-      --admin-bg: #070913;
-      --admin-card: rgba(16, 22, 47, 0.7);
-      --admin-border: rgba(25, 181, 255, 0.2);
-      --admin-accent: #19b5ff;
-      --admin-gold: #f4b41a;
-      --admin-green: #4ecdc4;
-      --admin-red: #ff6b6b;
+      /* Light-mode đối lập với Cosmic Noir (#000000 / #F7E7B4 / #F4B41A / #19B5FF) */
+      --admin-bg: #F6F4EE;
+      --admin-bg-elevated: #FFFFFF;
+      --admin-bg-subtle: #EDE9DF;
+      --admin-text: #0A0D18;
+      --admin-text-dim: #4B5565;
+      --admin-text-muted: #6E7787;
+      --admin-border: rgba(10, 13, 24, 0.12);
+      --admin-border-accent: rgba(2, 132, 199, 0.35);
+      --admin-border-gold: rgba(180, 83, 9, 0.32);
+      --admin-accent: #0284C7;
+      --admin-accent-soft: rgba(2, 132, 199, 0.1);
+      --admin-gold: #B45309;
+      --admin-gold-soft: rgba(180, 83, 9, 0.1);
+      --admin-green: #0F766E;
+      --admin-green-soft: rgba(15, 118, 110, 0.1);
+      --admin-red: #B91C1C;
+      --admin-red-soft: rgba(185, 28, 28, 0.1);
+      --admin-shadow: 0 18px 45px rgba(10, 13, 24, 0.08);
     }
+
+    html.admin-html,
     body.admin-body {
-      background: var(--admin-bg);
-      color: #e2e8f0;
-      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--admin-bg) !important;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(2, 132, 199, 0.07) 0%, transparent 38%),
+        radial-gradient(circle at 88% 92%, rgba(180, 83, 9, 0.07) 0%, transparent 40%);
+      color: var(--admin-text) !important;
+      font-family: var(--f-body);
       min-height: 100vh;
       margin: 0;
       padding: 0;
     }
-    .admin-container {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 24px;
+
+    /* Đảo ngược màu selection cho nền sáng */
+    html.admin-html ::selection,
+    body.admin-body ::selection {
+      background: var(--admin-text);
+      color: #F6F4EE;
     }
+    html.admin-html ::-moz-selection,
+    body.admin-body ::-moz-selection {
+      background: var(--admin-text);
+      color: #F6F4EE;
+    }
+
+    /* Star Diamond Cursor phiên bản nền sáng (đối lập hoàn toàn với website chính) */
+    body.admin-body .star-diamond-cursor {
+      mix-blend-mode: normal;
+    }
+    body.admin-body .star-cursor-svg {
+      filter: drop-shadow(0 0 4px rgba(10, 13, 24, 0.25)) drop-shadow(0 0 9px rgba(2, 132, 199, 0.45));
+    }
+    body.admin-body .star-diamond-cursor.is-hovering .star-cursor-svg {
+      filter: drop-shadow(0 0 6px rgba(10, 13, 24, 0.35)) drop-shadow(0 0 14px rgba(180, 83, 9, 0.55));
+    }
+
+    /* Thanh trên cùng mô phỏng Ticker của trang chính */
+    .admin-topbar-strip {
+      height: 36px;
+      border-bottom: 1px solid var(--admin-border);
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      font-family: var(--f-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--admin-text-dim);
+    }
+    .admin-topbar-strip a {
+      color: var(--admin-accent);
+      text-decoration: none;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+    .admin-topbar-strip a:hover {
+      opacity: 0.75;
+    }
+
+    .admin-container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 24px 48px;
+    }
+
     /* Auth Modal / Box */
     .admin-auth-box {
-      max-width: 420px;
-      margin: 100px auto;
-      background: var(--admin-card);
-      border: 1px solid var(--admin-border);
-      padding: 32px;
+      max-width: 440px;
+      margin: 84px auto;
+      background: var(--admin-bg-elevated);
+      border: 1px solid var(--admin-border-gold);
+      padding: 36px 32px;
       border-radius: 16px;
-      backdrop-filter: blur(12px);
-      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+      box-shadow: var(--admin-shadow);
+      position: relative;
+    }
+    .admin-auth-kicker {
+      text-align: center;
+      font-family: var(--f-mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--admin-accent);
+      margin-bottom: 8px;
+      text-transform: uppercase;
     }
     .admin-auth-box h1 {
-      font-size: 20px;
-      letter-spacing: 1px;
-      color: var(--admin-gold);
-      margin-top: 0;
+      font-family: var(--f-head);
+      font-size: 26px;
+      letter-spacing: 0.04em;
+      color: var(--admin-text);
+      margin: 0 0 6px;
       text-align: center;
+    }
+    .admin-auth-sub {
+      text-align: center;
+      color: var(--admin-text-muted);
+      font-size: 13px;
+      margin: 0 0 24px;
     }
     .admin-field {
       margin-bottom: 18px;
     }
     .admin-field label {
       display: block;
-      font-size: 13px;
+      font-family: var(--f-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
       margin-bottom: 6px;
-      color: #94a3b8;
+      color: var(--admin-text-dim);
     }
     .admin-field input {
       width: 100%;
       box-sizing: border-box;
-      padding: 10px 14px;
-      background: rgba(8, 12, 28, 0.8);
-      border: 1px solid rgba(255,255,255,0.12);
+      padding: 11px 14px;
+      background: var(--admin-bg);
+      border: 1px solid var(--admin-border);
       border-radius: 8px;
-      color: #fff;
+      color: var(--admin-text);
       font-size: 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
     .admin-field input:focus {
       outline: none;
       border-color: var(--admin-accent);
+      box-shadow: 0 0 0 3px var(--admin-accent-soft);
     }
     .admin-btn {
       width: 100%;
-      padding: 12px;
-      background: var(--admin-accent);
-      color: #040816;
-      border: none;
+      padding: 12px 18px;
+      background: var(--admin-text);
+      color: #F6F4EE;
+      border: 1px solid var(--admin-text);
       border-radius: 8px;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 14px;
-      transition: opacity 0.2s;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      font-size: 13px;
+      transition: background 0.2s, color 0.2s, transform 0.15s;
     }
     .admin-btn:hover {
-      opacity: 0.9;
+      background: var(--admin-accent);
+      border-color: var(--admin-accent);
+      color: #FFFFFF;
     }
-    /* Top Bar */
+    .admin-btn--ghost {
+      width: auto;
+      padding: 9px 16px;
+      background: var(--admin-bg-elevated);
+      color: var(--admin-text);
+      border: 1px solid var(--admin-border);
+    }
+    .admin-btn--ghost:hover {
+      background: var(--admin-bg-subtle);
+      border-color: var(--admin-accent);
+      color: var(--admin-accent);
+    }
+    .admin-btn--danger {
+      width: auto;
+      padding: 9px 16px;
+      background: var(--admin-red-soft);
+      color: var(--admin-red);
+      border: 1px solid rgba(185, 28, 28, 0.25);
+    }
+    .admin-btn--danger:hover {
+      background: var(--admin-red);
+      border-color: var(--admin-red);
+      color: #FFFFFF;
+    }
+
+    /* Header */
     .admin-header {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 0 24px;
+      gap: 16px;
+      padding: 8px 0 22px;
       border-bottom: 1px solid var(--admin-border);
       margin-bottom: 24px;
     }
     .admin-header h1 {
-      font-size: 22px;
-      margin: 0;
-      color: var(--admin-gold);
-      letter-spacing: 1px;
+      font-family: var(--f-head);
+      font-size: 28px;
+      margin: 0 0 4px;
+      color: var(--admin-text);
+      letter-spacing: 0.02em;
     }
+    .admin-header-meta {
+      font-size: 13px;
+      color: var(--admin-text-muted);
+    }
+    .admin-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Stats */
     .admin-stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 16px;
       margin-bottom: 28px;
     }
     .stat-card {
-      background: var(--admin-card);
+      background: var(--admin-bg-elevated);
       border: 1px solid var(--admin-border);
       border-radius: 12px;
-      padding: 18px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(10, 13, 24, 0.03);
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .stat-card:hover {
+      border-color: var(--admin-border-accent);
+      transform: translateY(-2px);
     }
     .stat-card span {
-      font-size: 13px;
-      color: #94a3b8;
+      font-family: var(--f-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--admin-text-muted);
       display: block;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .stat-card strong {
-      font-size: 24px;
-      color: #fff;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--admin-text);
     }
+
     /* Table */
     .admin-table-wrap {
-      background: var(--admin-card);
+      background: var(--admin-bg-elevated);
       border: 1px solid var(--admin-border);
       border-radius: 12px;
       overflow-x: auto;
+      box-shadow: 0 6px 24px rgba(10, 13, 24, 0.04);
     }
     table.admin-table {
       width: 100%;
@@ -135,20 +278,29 @@
       font-size: 13px;
     }
     table.admin-table th {
-      background: rgba(255,255,255,0.04);
+      background: var(--admin-bg-subtle);
       padding: 14px 16px;
-      color: var(--admin-accent);
+      font-family: var(--f-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--admin-text-dim);
       border-bottom: 1px solid var(--admin-border);
       white-space: nowrap;
     }
     table.admin-table td {
       padding: 14px 16px;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-bottom: 1px solid var(--admin-border);
       vertical-align: top;
+      color: var(--admin-text);
     }
-    table.admin-table tr:hover td {
-      background: rgba(25, 181, 255, 0.03);
+    table.admin-table tr:last-child td {
+      border-bottom: none;
     }
+    table.admin-table tbody tr:hover td {
+      background: rgba(2, 132, 199, 0.04);
+    }
+
     .badge-status {
       display: inline-block;
       padding: 4px 8px;
@@ -157,38 +309,58 @@
       font-weight: 600;
       text-transform: uppercase;
     }
-    .badge-pending { background: rgba(244, 180, 26, 0.2); color: #f4b41a; }
-    .badge-contacted { background: rgba(25, 181, 255, 0.2); color: #19b5ff; }
-    .badge-completed { background: rgba(78, 205, 196, 0.2); color: #4ecdc4; }
-    .badge-cancelled { background: rgba(255, 107, 107, 0.2); color: #ff6b6b; }
+    .badge-pending { background: var(--admin-gold-soft); color: var(--admin-gold); }
+    .badge-contacted { background: var(--admin-accent-soft); color: var(--admin-accent); }
+    .badge-completed { background: var(--admin-green-soft); color: var(--admin-green); }
+    .badge-cancelled { background: var(--admin-red-soft); color: var(--admin-red); }
 
     .status-select {
-      background: #080c1c;
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 4px;
-      padding: 4px 6px;
+      background: var(--admin-bg);
+      color: var(--admin-text);
+      border: 1px solid var(--admin-border);
+      border-radius: 6px;
+      padding: 6px 10px;
       font-size: 12px;
-      cursor: pointer;
+      font-weight: 500;
+    }
+    .status-select:focus {
+      outline: none;
+      border-color: var(--admin-accent);
     }
     .addon-tag {
       display: inline-block;
-      background: rgba(255,255,255,0.06);
-      padding: 2px 6px;
+      background: var(--admin-bg-subtle);
+      border: 1px solid var(--admin-border);
+      padding: 3px 8px;
       border-radius: 4px;
       font-size: 11px;
-      margin: 2px 2px 2px 0;
-      color: #cbd5e1;
+      margin: 2px 4px 2px 0;
+      color: var(--admin-text-dim);
     }
   </style>
 </head>
 <body class="admin-body">
 
+  <!-- Con chuột hình ngôi sao dạng hình thoi nhọn (Star Diamond Cursor - Light Mode) -->
+  <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24" class="star-cursor-svg">
+      <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#0A0D18"/>
+      <circle cx="12" cy="12" r="2.2" fill="#0284C7"/>
+    </svg>
+  </div>
+
+  <!-- Thanh điều hướng trên cùng -->
+  <div class="admin-topbar-strip">
+    <span>✦ THE ASTROLISH · CELESTIAL COMMAND (LIGHT EDITION)</span>
+    <a href="/index.html">← QUAY VỀ TRANG CHỦ</a>
+  </div>
+
   <!-- Màn hình Đăng Nhập -->
   <div id="authSection" class="admin-auth-box">
-    <h1>✦ THE ASTROLISH ADMIN ✦</h1>
-    <p style="text-align: center; color: #94a3b8; font-size: 13px; margin-bottom: 24px;">Đăng nhập để quản lý đơn đăng ký</p>
-    <div id="authError" style="color: var(--admin-red); font-size: 13px; margin-bottom: 12px; display: none;"></div>
+    <div class="admin-auth-kicker">✦ QUẢN TRỊ HỆ THỐNG ✦</div>
+    <h1>THE ASTROLISH ADMIN</h1>
+    <p class="admin-auth-sub">Đăng nhập để quản lý đơn đăng ký giải mã bản đồ sao</p>
+    <div id="authError" style="color: var(--admin-red); background: var(--admin-red-soft); padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; display: none;"></div>
     <form id="loginForm">
       <div class="admin-field">
         <label for="adminEmail">Email Quản Trị</label>
@@ -198,7 +370,7 @@
         <label for="adminPassword">Mật Khẩu</label>
         <input type="password" id="adminPassword" required placeholder="••••••••">
       </div>
-      <button type="submit" class="admin-btn" id="loginBtn">Đăng Nhập Dashboard</button>
+      <button type="submit" class="admin-btn" id="loginBtn">✦ Đăng Nhập Dashboard</button>
     </form>
   </div>
 
@@ -206,12 +378,15 @@
   <div id="dashboardSection" class="admin-container" style="display: none;">
     <div class="admin-header">
       <div>
-        <h1>✦ THE ASTROLISH · DASHBOARD QUẢN TRỊ ✦</h1>
-        <small style="color: #94a3b8;">Đang đăng nhập với: <span id="adminUserEmail" style="color: var(--admin-accent);"></span></small>
+        <h1>✦ DASHBOARD QUẢN TRỊ</h1>
+        <div class="admin-header-meta">
+          Đang đăng nhập với: <span id="adminUserEmail" style="color: var(--admin-accent); font-weight: 600;"></span>
+          · <span style="color: var(--admin-gold); font-weight: 600;">Lập lá số không giới hạn</span>
+        </div>
       </div>
-      <div>
-        <button id="refreshBtn" class="admin-btn" style="width: auto; padding: 8px 16px; margin-right: 8px; background: rgba(255,255,255,0.1); color: #fff;">Làm Mới ⟳</button>
-        <button id="logoutBtn" class="admin-btn" style="width: auto; padding: 8px 16px; background: rgba(255,107,107,0.2); color: #ff6b6b;">Đăng Xuất</button>
+      <div class="admin-header-actions">
+        <button id="refreshBtn" class="admin-btn admin-btn--ghost">Làm Mới ⟳</button>
+        <button id="logoutBtn" class="admin-btn admin-btn--danger">Đăng Xuất</button>
       </div>
     </div>
 
@@ -241,7 +416,7 @@
         <thead>
           <tr>
             <th>Mã Đơn / Ngày Tạo</th>
-            <th>Khách Hàng & Liên Hệ</th>
+            <th>Khách Hàng &amp; Liên Hệ</th>
             <th>Thông Tin Sinh</th>
             <th>Chủ Đề Phụ Đã Chọn</th>
             <th>Tổng Tiền</th>
@@ -250,7 +425,7 @@
         </thead>
         <tbody id="registrationsTbody">
           <tr>
-            <td colspan="6" style="text-align: center; padding: 40px; color: #94a3b8;">Đang tải dữ liệu...</td>
+            <td colspan="6" style="text-align: center; padding: 40px; color: var(--admin-text-muted);">Đang tải dữ liệu...</td>
           </tr>
         </tbody>
       </table>
