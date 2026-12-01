@@ -43,7 +43,7 @@
         <section class="gc-col gc-left">
           <div class="gc-brand-box">
             <div class="gc-brand">THE ASTROLISH</div>
-            <p class="gc-sub">Hệ thống giải mã bản đồ sao cá nhân &amp; tọa độ thiên hà bí ẩn.</p>
+            <p class="gc-sub">Hệ thống giải mã bản đồ sao cá nhân &amp; tọa độ thiên hà bí ẩn</p>
           </div>
 
           <!-- Khối thông tin hành tinh: Kích thước to rõ, nằm ngay trên 4 nút, hoàn toàn trong suốt -->
@@ -60,10 +60,10 @@
 
           <!-- 4 Action dock icons -->
           <nav class="gc-dock" aria-label="Hành động">
-            <button type="button" data-act="chart"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v18M3 12h18"/></svg>CHART</button>
+            <button type="button" data-act="journey"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/><circle cx="12" cy="12" r="1.4"/></svg>LỘ TRÌNH</button>
             <button type="button" data-act="retrogrades"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 0-2.34 5.66"/><polyline points="20 12 20 18 14 18"/><circle cx="12" cy="12" r="2.2"/></svg>NGHỊCH HÀNH</button>
             <button type="button" data-act="knowledge"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>TRẠM KIẾN THỨC</button>
-            <button type="button" data-act="my-chart" id="gcMyChartDockBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.8 4.8-6 8-6s6.4 2.2 8 6"/></svg><span id="gcMyChartDockLabel">BẢN ĐỒ SAO CỦA TÔI</span></button>
+            <button type="button" data-act="my-chart" id="gcMyChartDockBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.8 4.8-6 8-6s6.4 2.2 8 6"/></svg><span id="gcMyChartDockLabel">HỒ SƠ</span></button>
           </nav>
         </section>
 
@@ -132,10 +132,10 @@
         <blockquote
           class="gc-appear-quote"
           id="gcAppearQuote"
-          data-quote="Bản đồ sao không định đoạt số phận — nó là tấm gương phản chiếu bầu trời ngay khoảnh khắc bạn chào đời, nơi mỗi hành tinh cất giữ một mảnh ghép nguyên bản của linh hồn bạn."
+          data-quote="Bản đồ sao không định đoạt số phận — nó là tấm gương phản chiếu bầu trời ngay khoảnh khắc bạn chào đời, nơi mỗi hành tinh cất giữ một mảnh ghép nguyên bản của chính bạn."
           data-highlights="tấm,gương,phản,chiếu,bầu,trời,khoảnh,khắc,bạn,chào,đời,,mảnh,ghép,nguyên,bản"
         >
-          Bản đồ sao không định đoạt số phận — nó là tấm gương phản chiếu bầu trời ngay khoảnh khắc bạn chào đời, nơi mỗi hành tinh cất giữ một mảnh ghép nguyên bản của linh hồn bạn.
+          Bản đồ sao không định đoạt số phận — nó là tấm gương phản chiếu bầu trời ngay khoảnh khắc bạn chào đời, nơi mỗi hành tinh cất giữ một mảnh ghép nguyên bản của chính bạn.
         </blockquote>
       </div>
     </section>
@@ -342,7 +342,7 @@
             <input type="checkbox" id="inputSaveProfile" />
             <span class="gc-save-chart-opt__box" aria-hidden="true"></span>
             <span class="gc-save-chart-opt__text">
-              Lưu lại thông tin ngày giờ &amp; nơi sinh vào <strong>Bản đồ sao của tôi</strong>
+              Lưu lại thông tin ngày giờ &amp; nơi sinh vào <strong>Hồ sơ</strong>
               <small id="gcSaveProfileHint">(Nếu chưa đăng nhập, hệ thống sẽ mở bước tạo tài khoản để lưu trữ dữ liệu sinh)</small>
             </span>
           </label>
@@ -353,7 +353,7 @@
     </div>
   </div>
 
-  <!-- Modal "Bản Đồ Sao Của Tôi" (Cổng Đăng Nhập / Tạo Tài Khoản cho Khách Hàng & Admin) -->
+  <!-- Modal "Hồ Sơ" (Cổng Đăng Nhập / Tạo Tài Khoản cho Khách Hàng & Admin) -->
   <div class="gc-modal" id="gcAccountModal" aria-hidden="true">
     <div class="gc-modal__box gc-account-modal__box">
       <button class="gc-modal__close" id="gcAccountModalClose" type="button" aria-label="Đóng">✕</button>
@@ -365,7 +365,7 @@
 
       <!-- VIEW 1: CHƯA ĐĂNG NHẬP (TABS ĐĂNG NHẬP / TẠO TÀI KHOẢN) -->
       <div id="gcAccGuestView">
-        <h2>Bản đồ sao của tôi</h2>
+        <h2>Hồ sơ</h2>
         <p class="lead">Đăng nhập để xem và quản lý bản đồ sao của bạn.</p>
 
         <div class="gc-acc-tabs" role="tablist">
@@ -417,7 +417,7 @@
         <div class="gc-acc-user-header">
           <div>
             <span class="gc-acc-role-badge" id="gcAccRoleBadge">KHÁCH HÀNG</span>
-            <h2 id="gcAccWelcomeName">BẢN ĐỒ SAO CỦA TÔI</h2>
+            <h2 id="gcAccWelcomeName">HỒ SƠ</h2>
             <p class="gc-acc-user-email" id="gcAccUserEmail"></p>
           </div>
           <div class="gc-acc-user-actions">

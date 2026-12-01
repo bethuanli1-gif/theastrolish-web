@@ -290,7 +290,7 @@
       const spanEl = deepCtaBtn.querySelector('span');
       if (spanEl) {
         spanEl.textContent = orderCtx.isFromOrder
-          ? `✦ THEO DÕI ĐƠN GIẢI MÃ (${orderCtx.orderCode})`
+          ? `✦ XEM LỘ TRÌNH GIẢI MÃ (${orderCtx.orderCode})`
           : '✦ ĐĂNG KÝ GIẢI ĐÁP CHUYÊN SÂU';
       }
     }
@@ -345,8 +345,8 @@
         </article>
 
         <a href="${targetCtaHref}" class="nc-b3-inline-cta rp-reveal" style="--rp-delay:240ms">
-          <span>✦ ${orderCtx.isFromOrder ? `Bản đồ sao này đã đăng ký giải mã (${orderCtx.orderCode}) — kiểm tra tiến trình đơn hàng` : 'Khám phá ý nghĩa chuyên sâu từng hành tinh &amp; lời khuyên cho riêng bạn'}</span>
-          <strong class="nc-b3-inline-cta__action">${orderCtx.isFromOrder ? 'Theo dõi đơn hàng →' : 'Đăng ký giải mã →'}</strong>
+          <span>✦ ${orderCtx.isFromOrder ? `Bản đồ sao này đã đăng ký giải mã (${orderCtx.orderCode}) — kiểm tra tiến trình giải mã` : 'Khám phá ý nghĩa chuyên sâu từng hành tinh &amp; lời khuyên cho riêng bạn'}</span>
+          <strong class="nc-b3-inline-cta__action">${orderCtx.isFromOrder ? 'Xem lộ trình giải mã →' : 'Đăng ký giải mã →'}</strong>
         </a>
       `;
     }
@@ -855,15 +855,19 @@
     return upsertLocalAccount(accObj) || accObj;
   }
 
+  function normalizeBirthPlaceKey(place) {
+    return String(place || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+  }
+
   function isSameChartProfile(a, b) {
     if (!a || !b) return false;
     return (
-      String(a.name || '').trim().toLowerCase() === String(b.name || '').trim().toLowerCase() &&
       Number(a.day) === Number(b.day) &&
       Number(a.month) === Number(b.month) &&
       Number(a.year) === Number(b.year) &&
       Number(a.hour) === Number(b.hour) &&
-      Number(a.minute) === Number(b.minute)
+      Number(a.minute) === Number(b.minute) &&
+      normalizeBirthPlaceKey(a.placeName) === normalizeBirthPlaceKey(b.placeName)
     );
   }
 
@@ -886,8 +890,18 @@
     }
 
     accounts[idx].charts = Array.isArray(accounts[idx].charts) ? accounts[idx].charts : [];
-    const exists = accounts[idx].charts.some((c) => isSameChartProfile(c, payload));
-    if (exists) {
+    const existingIdx = accounts[idx].charts.findIndex((c) => isSameChartProfile(c, payload));
+    if (existingIdx !== -1) {
+      const existing = accounts[idx].charts[existingIdx];
+      const bestName =
+        payload.name && payload.name !== 'Khách Lữ Hành Vũ Trụ'
+          ? payload.name
+          : existing.name || payload.name;
+      if (bestName !== existing.name) {
+        accounts[idx].charts[existingIdx] = { ...existing, ...payload, name: bestName };
+        saveLocalAccounts(accounts);
+        syncAccountToFirebase(accounts[idx]);
+      }
       return { ok: true, alreadySaved: true };
     }
 
@@ -1101,7 +1115,7 @@
 
       if (saveRes?.reason === 'limit_reached') {
         showSavedToast(
-          '✦ Đăng nhập thành công! Tài khoản của bạn đã lưu đủ 3/3 bản đồ sao. Hãy vào mục "Bản đồ sao của tôi" ở Trang chủ để quản lý danh sách.'
+          '✦ Đăng nhập thành công! Tài khoản của bạn đã lưu đủ 3/3 bản đồ sao. Hãy vào mục "Hồ sơ" ở Trang chủ để quản lý danh sách.'
         );
       } else {
         showSavedToast(

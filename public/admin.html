@@ -411,7 +411,11 @@
     </div>
 
     <!-- Bảng danh sách đơn hàng -->
-    <div class="admin-table-wrap">
+    <div style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+      <h2 style="font-family: var(--f-head); font-size: 20px; margin: 0; color: var(--admin-text);">✦ Đơn Đăng Ký Giải Mã Chuyên Sâu</h2>
+      <small id="adminSyncHint" style="font-family: var(--f-mono); font-size: 11px; color: var(--admin-text-muted);"></small>
+    </div>
+    <div class="admin-table-wrap" style="margin-bottom: 36px;">
       <table class="admin-table">
         <thead>
           <tr>
@@ -426,6 +430,29 @@
         <tbody id="registrationsTbody">
           <tr>
             <td colspan="6" style="text-align: center; padding: 40px; color: var(--admin-text-muted);">Đang tải dữ liệu...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Bảng danh sách tài khoản & hồ sơ bản đồ sao khách hàng -->
+    <div style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+      <h2 style="font-family: var(--f-head); font-size: 20px; margin: 0; color: var(--admin-text);">✦ Tài Khoản &amp; Hồ Sơ Khách Hàng</h2>
+      <small id="adminUsersCount" style="font-family: var(--f-mono); font-size: 11px; color: var(--admin-text-muted);">0 tài khoản</small>
+    </div>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Khách Hàng &amp; Email</th>
+            <th>Vai Trò</th>
+            <th>Hồ Sơ Bản Đồ Sao Đã Lưu</th>
+            <th>Đơn Đã Đặt</th>
+          </tr>
+        </thead>
+        <tbody id="usersTbody">
+          <tr>
+            <td colspan="4" style="text-align: center; padding: 32px; color: var(--admin-text-muted);">Đang tải danh sách tài khoản...</td>
           </tr>
         </tbody>
       </table>

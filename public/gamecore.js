@@ -42,7 +42,7 @@
       vi: 'Mặt Trăng',
       arch: 'Nhịp Thủy Triều Cảm Xúc',
       traits: ['TRỰC GIÁC', 'DỊU DÀNG', 'KÝ ỨC'],
-      dialogue: 'Mặt Trăng cai quản thế giới nội tâm sâu thẳm, ký ức tuổi thơ và bản năng tự vệ dịu êm của linh hồn.',
+      dialogue: 'Mặt Trăng cai quản thế giới nội tâm sâu thẳm, ký ức tuổi thơ và bản năng tự vệ dịu êm bên trong bạn.',
       facts: [
         'Mặt Trăng luôn hướng một mặt duy nhất về phía Trái Đất do hiện tượng khóa thủy triều.',
         'Trong bản đồ sao, Mặt Trăng đại diện cho phản xạ cảm xúc tức thời và cảm giác an toàn.',
@@ -107,7 +107,7 @@
       vi: 'Sao Thổ',
       arch: 'Trục Kỷ Luật Thời Gian',
       traits: ['KỶ LUẬT', 'BỀN BỈ', 'TRÁCH NHIỆM'],
-      dialogue: 'Sao Thổ đại diện cho giới hạn, cấu trúc kiên cố và những bài học nghiệp quả giúp linh hồn trưởng thành.',
+      dialogue: 'Sao Thổ đại diện cho giới hạn, cấu trúc kiên cố và những bài học nghiệp quả giúp bản thân trưởng thành.',
       facts: [
         'Vành đai Sao Thổ gồm hàng triệu mảnh băng và đá chuyển động nhịp nhàng như một tác phẩm nghệ thuật.',
         'Mật độ trung bình của Sao Thổ nhẹ hơn cả nước; nếu có một đại dương đủ lớn, nó sẽ nổi bồng bềnh.',
@@ -395,7 +395,7 @@
   }
 
   /* ==========================================================================
-   * 8. MODAL TRA CỨU BẢN ĐỒ SAO, ĐIỀU HƯỚNG DOCK & TÀI KHOẢN "BẢN ĐỒ SAO CỦA TÔI"
+   * 8. MODAL TRA CỨU BẢN ĐỒ SAO, ĐIỀU HƯỚNG DOCK & TÀI KHOẢN "HỒ SƠ"
    * ========================================================================== */
   const modal = $('gcModal');
   const accModal = $('gcAccountModal');
@@ -420,13 +420,48 @@
     } catch (_) {}
   }
 
+  function normalizeBirthPlaceKey(place) {
+    return String(place || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+  }
+
+  function isSameBirthCoord(a, b) {
+    if (!a || !b) return false;
+    return (
+      Number(a.day) === Number(b.day) &&
+      Number(a.month) === Number(b.month) &&
+      Number(a.year) === Number(b.year) &&
+      Number(a.hour) === Number(b.hour) &&
+      Number(a.minute) === Number(b.minute) &&
+      normalizeBirthPlaceKey(a.placeName) === normalizeBirthPlaceKey(b.placeName)
+    );
+  }
+
+  function dedupeChartsList(list) {
+    if (!Array.isArray(list)) return [];
+    const result = [];
+    for (const item of list) {
+      const existingIdx = result.findIndex((c) => isSameBirthCoord(c, item));
+      if (existingIdx === -1) {
+        result.push(item);
+      } else {
+        const existing = result[existingIdx];
+        const existingIsDefault = !existing.name || existing.name === 'Khách Lữ Hành Vũ Trụ';
+        const newIsCustom = item.name && item.name !== 'Khách Lữ Hành Vũ Trụ';
+        if (existingIsDefault && newIsCustom) {
+          result[existingIdx] = { ...existing, ...item, id: existing.id || item.id };
+        }
+      }
+    }
+    return result;
+  }
+
   function upsertLocalAccount(accObj) {
     if (!accObj || !accObj.email) return;
     const emailKey = accObj.email.toLowerCase();
     const accounts = loadAccounts();
     const idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === emailKey);
     const role = accObj.role || 'customer';
-    const rawCharts = Array.isArray(accObj.charts) ? accObj.charts : [];
+    const rawCharts = dedupeChartsList(Array.isArray(accObj.charts) ? accObj.charts : []);
     const normalized = {
       uid: accObj.uid || '',
       name: accObj.name || (role === 'admin' ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
@@ -645,7 +680,7 @@
     } catch (_) {}
     const dockLabel = $('gcMyChartDockLabel');
     if (dockLabel) {
-      dockLabel.textContent = userObj && userObj.role === 'admin' ? 'QUẢN TRỊ (ADMIN)' : 'BẢN ĐỒ SAO CỦA TÔI';
+      dockLabel.textContent = userObj && userObj.role === 'admin' ? 'QUẢN TRỊ (ADMIN)' : 'HỒ SƠ';
     }
     syncSaveCheckboxHint();
   }
@@ -670,7 +705,7 @@
       } else if (user.role === 'admin') {
         hint.textContent = `(Admin: ${user.name || user.email} · Đã lưu ${count} bản đồ sao — không giới hạn số lượng)`;
       } else if (count >= MAX_CHARTS_PER_USER) {
-        hint.textContent = `(Tài khoản ${user.email} đã đạt giới hạn tối đa ${MAX_CHARTS_PER_USER}/${MAX_CHARTS_PER_USER} bản đồ sao. Hãy xóa hoặc bấm "Sửa" lá số cũ trong "Bản đồ sao của tôi")`;
+        hint.textContent = `(Tài khoản ${user.email} đã đạt giới hạn tối đa ${MAX_CHARTS_PER_USER}/${MAX_CHARTS_PER_USER} bản đồ sao. Hãy xóa hoặc bấm "Sửa" lá số cũ trong "Hồ sơ")`;
         if (saveCb) saveCb.checked = false;
       } else {
         hint.textContent = `(Đang đăng nhập: ${user.name || user.email} · Đã lưu ${count}/${MAX_CHARTS_PER_USER} bản đồ sao — thông tin sinh sẽ được lưu vào tài khoản của bạn)`;
@@ -700,7 +735,27 @@
       idx = 0;
     }
 
-    accounts[idx].charts = accounts[idx].charts || [];
+    accounts[idx].charts = dedupeChartsList(accounts[idx].charts || []);
+    const sameCoordIdx = accounts[idx].charts.findIndex((c) => isSameBirthCoord(c, payload));
+    if (sameCoordIdx !== -1) {
+      const existing = accounts[idx].charts[sameCoordIdx];
+      const keepName =
+        payload.name && payload.name !== 'Khách Lữ Hành Vũ Trụ'
+          ? payload.name
+          : existing.name || payload.name;
+      accounts[idx].charts[sameCoordIdx] = {
+        ...existing,
+        ...payload,
+        name: keepName,
+        id: existing.id || 'chart_' + Date.now(),
+        savedAt: new Date().toLocaleDateString('vi-VN')
+      };
+      saveAccounts(accounts);
+      const syncPromise = syncAccountToFirebase(accounts[idx]);
+      syncSaveCheckboxHint();
+      return { ok: true, updated: true, count: accounts[idx].charts.length, syncPromise };
+    }
+
     const isAdminAccount = accounts[idx].role === 'admin' || getActiveUser()?.role === 'admin';
     if (!isAdminAccount && accounts[idx].charts.length >= MAX_CHARTS_PER_USER) {
       return {
@@ -1405,7 +1460,7 @@
     }
   });
 
-  // Action dock click listeners (1. CHART -> 2. NGHỊCH HÀNH -> 3. TRẠM KIẾN THỨC -> 4. BẢN ĐỒ SAO CỦA TÔI)
+  // Action dock click listeners (1. LỘ TRÌNH -> 2. NGHỊCH HÀNH -> 3. TRẠM KIẾN THỨC -> 4. HỒ SƠ)
   const dock = document.querySelector('.gc-dock');
   if (dock) {
     dock.addEventListener('click', (e) => {
@@ -1413,7 +1468,9 @@
       if (!btn) return;
       document.querySelectorAll('.gc-dock button').forEach((b) => b.classList.toggle('is-on', b === btn));
       const act = btn.dataset.act;
-      if (act === 'chart') {
+      if (act === 'journey') {
+        window.location.href = '/theo-doi-don-hang.html';
+      } else if (act === 'chart') {
         openModal();
       } else if (act === 'retrogrades') {
         window.location.href = '/nghich-hanh.html';

@@ -118,7 +118,7 @@ import {
       } catch (_) {}
     }
 
-    // Ưu tiên 3: Lấy từ tài khoản đang đăng nhập ("Bản đồ sao của tôi")
+    // Ưu tiên 3: Lấy từ tài khoản đang đăng nhập ("Hồ sơ")
     let activeAccountEmail = '';
     let activeAccountName = '';
     try {
@@ -436,6 +436,24 @@ import {
           } catch (_) {}
         }
 
+        // Đồng bộ trạng thái thanh toán lên mảng orders trong hồ sơ users/{email}
+        try {
+          const activeUser = getActiveUser();
+          const ownerEmail = (activeUser?.email || formData.email || '').trim().toLowerCase();
+          if (ownerEmail) {
+            const uSnap = await getDoc(doc(db, 'users', ownerEmail));
+            if (uSnap.exists()) {
+              const uOrders = Array.isArray(uSnap.data()?.orders) ? uSnap.data().orders : [];
+              const updatedOrders = uOrders.map((o) =>
+                o.invoiceCode === invoiceCode
+                  ? { ...o, status: 'payment_reported', paymentReportedByCustomer: true }
+                  : o
+              );
+              await setDoc(doc(db, 'users', ownerEmail), { orders: updatedOrders }, { merge: true });
+            }
+          }
+        } catch (_) {}
+
         const qs = new URLSearchParams({
           code: invoiceCode,
           ...(currentRegistrationDocId ? { id: currentRegistrationDocId } : {})
@@ -477,26 +495,56 @@ import {
     });
   }
 
+  async function saveOrderBackupToUserDoc(orderPayload) {
+    try {
+      const activeUser = getActiveUser();
+      const ownerEmail = (activeUser?.email || orderPayload.email || '').trim().toLowerCase();
+      if (!ownerEmail) return;
+      const userRef = doc(db, 'users', ownerEmail);
+      const snap = await getDoc(userRef);
+      const prevOrders = snap.exists() && Array.isArray(snap.data()?.orders) ? snap.data().orders : [];
+      const filtered = prevOrders.filter((o) => o.invoiceCode !== orderPayload.invoiceCode);
+      filtered.unshift(orderPayload);
+      await setDoc(
+        userRef,
+        {
+          email: ownerEmail,
+          orders: filtered,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+    } catch (_) {}
+  }
+
   async function saveRegistrationToFirebase(orderData) {
     const statusBox = $('rgInvStatusSave');
     const msgEl = $('rgSaveMessage');
+    const createdAtMs = Date.now();
+    const orderDocPayload = {
+      invoiceCode: orderData.invoiceCode,
+      fullName: orderData.customer.name,
+      email: orderData.customer.email,
+      phone: orderData.customer.phone,
+      birthDate: orderData.customer.birthDate,
+      birthTime: orderData.customer.birthTime,
+      birthPlace: orderData.customer.birthPlace,
+      coordSummary: orderData.customer.coordSummary || '',
+      note: orderData.customer.note || '',
+      addons: orderData.addons,
+      grandTotal: orderData.grandTotal,
+      status: 'pending', // pending | payment_reported | contacted | completed | cancelled
+      createdAtMs,
+      createdDateText: orderData.createdDate
+    };
+
+    // Ghi đồng thời bản sao vào hồ sơ tài khoản users/{email} để Admin Dashboard luôn nhận đủ dữ liệu
+    saveOrderBackupToUserDoc(orderDocPayload);
+
     try {
       const docRef = await addDoc(collection(db, 'registrations'), {
-        invoiceCode: orderData.invoiceCode,
-        fullName: orderData.customer.name,
-        email: orderData.customer.email,
-        phone: orderData.customer.phone,
-        birthDate: orderData.customer.birthDate,
-        birthTime: orderData.customer.birthTime,
-        birthPlace: orderData.customer.birthPlace,
-        coordSummary: orderData.customer.coordSummary || '',
-        note: orderData.customer.note || '',
-        addons: orderData.addons,
-        grandTotal: orderData.grandTotal,
-        status: 'pending', // pending | payment_reported | contacted | completed | cancelled
-        createdAt: serverTimestamp(),
-        createdAtMs: Date.now(),
-        createdDateText: orderData.createdDate
+        ...orderDocPayload,
+        createdAt: serverTimestamp()
       });
       currentRegistrationDocId = docRef.id;
       upsertLocalRegistration({
@@ -517,7 +565,7 @@ import {
         statusBox.style.background = 'rgba(244, 180, 26, 0.12)';
         statusBox.style.borderColor = 'rgba(244, 180, 26, 0.45)';
         msgEl.style.color = '#f4b41a';
-        msgEl.innerHTML = `✦ Mã đơn <strong>${orderData.invoiceCode}</strong> đã được khởi tạo và lưu trữ trên thiết bị. Sau khi chuyển khoản MoMo, hãy bấm <strong>"Tôi đã hoàn tất thanh toán"</strong> bên dưới để mở trang theo dõi đơn hàng.`;
+        msgEl.innerHTML = `✦ Mã hồ sơ <strong>${orderData.invoiceCode}</strong> đã được khởi tạo và lưu trữ trên thiết bị. Sau khi chuyển khoản MoMo, hãy bấm <strong>"Tôi đã hoàn tất thanh toán"</strong> bên dưới để mở trang theo dõi lộ trình giải mã.`;
       }
     }
   }
@@ -631,6 +679,41 @@ import {
     };
   }
 
+  function normalizeBirthPlaceKey(place) {
+    return String(place || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+  }
+
+  function isSameBirthCoord(a, b) {
+    if (!a || !b) return false;
+    return (
+      Number(a.day) === Number(b.day) &&
+      Number(a.month) === Number(b.month) &&
+      Number(a.year) === Number(b.year) &&
+      Number(a.hour) === Number(b.hour) &&
+      Number(a.minute) === Number(b.minute) &&
+      normalizeBirthPlaceKey(a.placeName) === normalizeBirthPlaceKey(b.placeName)
+    );
+  }
+
+  function dedupeChartsList(list) {
+    if (!Array.isArray(list)) return [];
+    const result = [];
+    for (const item of list) {
+      const existingIdx = result.findIndex((c) => isSameBirthCoord(c, item));
+      if (existingIdx === -1) {
+        result.push(item);
+      } else {
+        const existing = result[existingIdx];
+        const existingIsDefault = !existing.name || existing.name === 'Khách Lữ Hành Vũ Trụ';
+        const newIsCustom = item.name && item.name !== 'Khách Lữ Hành Vũ Trụ';
+        if (existingIsDefault && newIsCustom) {
+          result[existingIdx] = { ...existing, ...item, id: existing.id || item.id };
+        }
+      }
+    }
+    return result;
+  }
+
   async function ensureFormProfileSavedToUser(userObj, formData) {
     if (!userObj || !userObj.email || !formData) return;
     const payload = buildChartPayloadFromFormData(formData);
@@ -650,19 +733,32 @@ import {
       idx = 0;
     }
 
-    accounts[idx].charts = Array.isArray(accounts[idx].charts) ? accounts[idx].charts : [];
-    const exists = accounts[idx].charts.some(
-      (c) =>
-        String(c.name || '').trim().toLowerCase() === String(payload.name || '').trim().toLowerCase() &&
-        Number(c.day) === payload.day &&
-        Number(c.month) === payload.month &&
-        Number(c.year) === payload.year &&
-        Number(c.hour) === payload.hour &&
-        Number(c.minute) === payload.minute
-    );
+    accounts[idx].charts = dedupeChartsList(accounts[idx].charts || []);
+    const sameIdx = accounts[idx].charts.findIndex((c) => isSameBirthCoord(c, payload));
+
+    if (sameIdx !== -1) {
+      // Đã có bản đồ sao cùng ngày/giờ/nơi sinh -> cập nhật lại tên thật thay vì lưu thành bản thứ 2
+      const existing = accounts[idx].charts[sameIdx];
+      const bestName =
+        payload.name && payload.name !== 'Khách Lữ Hành Vũ Trụ'
+          ? payload.name
+          : existing.name || payload.name;
+      accounts[idx].charts[sameIdx] = {
+        ...existing,
+        ...payload,
+        name: bestName,
+        id: existing.id || 'chart_' + Date.now()
+      };
+      saveAccounts(accounts);
+      await Promise.race([
+        syncAccountToFirebase(accounts[idx]),
+        new Promise((resolve) => setTimeout(resolve, 1200))
+      ]);
+      return;
+    }
 
     const isAdmin = accounts[idx].role === 'admin' || userObj.role === 'admin';
-    if (!exists && (isAdmin || accounts[idx].charts.length < MAX_CHARTS_PER_USER)) {
+    if (isAdmin || accounts[idx].charts.length < MAX_CHARTS_PER_USER) {
       accounts[idx].charts.unshift({
         id: 'chart_' + Date.now(),
         savedAt: new Date().toLocaleDateString('vi-VN'),
@@ -671,7 +767,7 @@ import {
       saveAccounts(accounts);
       await Promise.race([
         syncAccountToFirebase(accounts[idx]),
-        new Promise((resolve) => setTimeout(resolve, 1500))
+        new Promise((resolve) => setTimeout(resolve, 1200))
       ]);
     }
   }

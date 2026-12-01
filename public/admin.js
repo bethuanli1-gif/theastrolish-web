@@ -184,9 +184,12 @@ $('refreshBtn')?.addEventListener('click', () => {
   loadRegistrations();
 });
 
-// 5. Tải danh sách đơn đăng ký (Kết hợp Firestore & LocalStorage dự phòng, không bỏ sót đơn thiếu createdAt)
+// 5. Tải danh sách đơn đăng ký & hồ sơ khách hàng (Hợp nhất Firestore registrations + users.orders + LocalStorage)
 async function loadRegistrations() {
   const tbody = $('registrationsTbody');
+  const usersTbody = $('usersTbody');
+  const syncHint = $('adminSyncHint');
+  const usersCountEl = $('adminUsersCount');
   tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; padding: 30px; color: var(--admin-text-muted);">Đang làm mới danh sách đơn...</td></tr>`;
 
   const mergedMap = new Map();
@@ -198,59 +201,151 @@ async function loadRegistrations() {
     }
   });
 
+  // Gom danh sách tài khoản khách hàng từ localStorage trước
+  const usersMap = new Map();
+  try {
+    const localUsers = JSON.parse(localStorage.getItem('astrolish_accounts_v1') || '[]');
+    if (Array.isArray(localUsers)) {
+      localUsers.forEach((u) => {
+        if (u && u.email) usersMap.set(u.email.toLowerCase(), u);
+      });
+    }
+  } catch (_) {}
+
   let firestoreError = null;
   try {
-    // Tải toàn bộ collection registrations không dùng orderBy('createdAt') để tránh việc Firestore ẩn các đơn thiếu trường createdAt
-    const snapshot = await getDocs(collection(db, 'registrations'));
+    // Tải song song cả collection `registrations` lẫn collection `users`
+    const [regSnap, usersSnap] = await Promise.all([
+      getDocs(collection(db, 'registrations')).catch((e) => {
+        firestoreError = e;
+        return null;
+      }),
+      getDocs(collection(db, 'users')).catch(() => null)
+    ]);
+
     const remoteCodes = new Set();
 
-    snapshot.forEach((docSnap) => {
-      const data = docSnap.data() || {};
-      const docId = docSnap.id;
-      const key = data.invoiceCode || docId;
-      remoteCodes.add(key);
+    if (regSnap) {
+      regSnap.forEach((docSnap) => {
+        const data = docSnap.data() || {};
+        const docId = docSnap.id;
+        const key = data.invoiceCode || docId;
+        remoteCodes.add(key);
 
-      const existingLocal = mergedMap.get(key) || {};
-      mergedMap.set(key, {
-        ...existingLocal,
-        ...data,
-        docId,
-        _isLocalOnly: false
+        const existingLocal = mergedMap.get(key) || {};
+        mergedMap.set(key, {
+          ...existingLocal,
+          ...data,
+          docId,
+          _isLocalOnly: false
+        });
       });
-    });
+    }
 
-    // Tự động đẩy các đơn mới chỉ lưu ở local lên Firestore khi Admin đang đăng nhập
-    for (const loc of localOrders) {
-      const key = loc.invoiceCode;
+    if (usersSnap) {
+      usersSnap.forEach((uSnap) => {
+        const u = uSnap.data() || {};
+        const emailKey = (u.email || uSnap.id || '').toLowerCase();
+        if (!emailKey) return;
+        const existingU = usersMap.get(emailKey) || {};
+        usersMap.set(emailKey, { ...existingU, ...u, email: emailKey });
+
+        // Hợp nhất thêm các đơn hàng được lưu dự phòng trong users/{email}.orders
+        if (Array.isArray(u.orders)) {
+          u.orders.forEach((ord) => {
+            const key = ord?.invoiceCode;
+            if (key && !mergedMap.has(key)) {
+              mergedMap.set(key, { ...ord, _fromUserDoc: true });
+            }
+          });
+        }
+      });
+    }
+
+    // Tự động đẩy các đơn mới chỉ lưu ở local hoặc users.orders lên collection registrations
+    for (const [key, item] of mergedMap.entries()) {
       if (key && !remoteCodes.has(key)) {
         try {
           const docRef = await addDoc(collection(db, 'registrations'), {
-            invoiceCode: loc.invoiceCode,
-            fullName: loc.fullName || 'Khách',
-            email: loc.email || '',
-            phone: loc.phone || '',
-            birthDate: loc.birthDate || '',
-            birthTime: loc.birthTime || '',
-            birthPlace: loc.birthPlace || '',
-            coordSummary: loc.coordSummary || '',
-            note: loc.note || '',
-            addons: Array.isArray(loc.addons) ? loc.addons : [],
-            grandTotal: Number(loc.grandTotal || 399000),
-            status: loc.status || 'pending',
-            createdDateText: loc.createdDateText || '',
-            createdAtMs: loc.createdAtMs || Date.now(),
+            invoiceCode: item.invoiceCode || key,
+            fullName: item.fullName || 'Khách',
+            email: item.email || '',
+            phone: item.phone || '',
+            birthDate: item.birthDate || '',
+            birthTime: item.birthTime || '',
+            birthPlace: item.birthPlace || '',
+            coordSummary: item.coordSummary || '',
+            note: item.note || '',
+            addons: Array.isArray(item.addons) ? item.addons : [],
+            grandTotal: Number(item.grandTotal || 399000),
+            status: item.status || 'pending',
+            paymentReportedByCustomer: !!item.paymentReportedByCustomer,
+            createdDateText: item.createdDateText || '',
+            createdAtMs: item.createdAtMs || Date.now(),
             createdAt: serverTimestamp()
           });
-          loc.docId = docRef.id;
-          loc.syncedToFirestore = true;
-          mergedMap.set(key, { ...loc, docId: docRef.id, _isLocalOnly: false });
+          mergedMap.set(key, { ...item, docId: docRef.id, syncedToFirestore: true, _isLocalOnly: false });
         } catch (_) {}
       }
     }
     saveLocalRegistrations(Array.from(mergedMap.values()));
+    if (syncHint) {
+      syncHint.textContent = firestoreError
+        ? '⚠ Đang hiển thị dữ liệu dự phòng'
+        : `✓ Đã đồng bộ Firestore (${new Date().toLocaleTimeString('vi-VN')})`;
+    }
   } catch (err) {
     console.error('Lỗi tải registrations từ Firestore:', err);
     firestoreError = err;
+  }
+
+  // Render bảng Tài khoản & Hồ sơ khách hàng
+  if (usersTbody) {
+    const usersList = Array.from(usersMap.values());
+    if (usersCountEl) usersCountEl.textContent = `${usersList.length} tài khoản`;
+    if (usersList.length === 0) {
+      usersTbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 28px; color: var(--admin-text-muted);">Chưa có tài khoản khách hàng nào đăng ký.</td></tr>`;
+    } else {
+      const ordersArr = Array.from(mergedMap.values());
+      usersTbody.innerHTML = usersList
+        .map((u) => {
+          const isAdm = u.role === 'admin';
+          const charts = Array.isArray(u.charts) ? u.charts : [];
+          const userOrders = ordersArr.filter(
+            (o) => o.email && u.email && o.email.toLowerCase() === u.email.toLowerCase()
+          );
+          const chartsHTML = charts.length
+            ? charts
+                .map(
+                  (c) =>
+                    `<div style="margin-bottom: 4px;">✦ <strong>${c.name || 'Bản đồ sao'}</strong> — ${String(c.day || '').padStart(2, '0')}/${String(c.month || '').padStart(2, '0')}/${c.year || ''} ${String(c.hour ?? '').padStart(2, '0')}:${String(c.minute ?? '').padStart(2, '0')} · <span style="color: var(--admin-text-muted);">${c.placeName || ''}</span></div>`
+                )
+                .join('')
+            : '<span style="color: var(--admin-text-muted);">Chưa lưu lá số</span>';
+          const ordersHTML = userOrders.length
+            ? userOrders
+                .map(
+                  (o) =>
+                    `<span class="addon-tag" style="color: var(--admin-accent); font-family: var(--f-mono);">${o.invoiceCode || '#AST'}</span>`
+                )
+                .join('')
+            : '<span style="color: var(--admin-text-muted);">0 đơn</span>';
+          return `
+            <tr>
+              <td>
+                <strong>${u.name || 'Khách Lữ Hành'}</strong><br>
+                <small style="color: var(--admin-text-dim);">✉ ${u.email}</small>
+              </td>
+              <td>
+                <span class="badge-status ${isAdm ? 'badge-contacted' : ''}" style="${isAdm ? '' : 'background: var(--admin-bg-subtle); color: var(--admin-text-dim);'}">${isAdm ? 'ADMIN' : 'KHÁCH HÀNG'}</span>
+              </td>
+              <td>${chartsHTML}</td>
+              <td>${ordersHTML}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
   }
 
   const allOrders = Array.from(mergedMap.values()).sort(

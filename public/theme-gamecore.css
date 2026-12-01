@@ -280,6 +280,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  margin-top: clamp(24px, 3.6vh, 42px);
 }
 .gc-brand {
   display: inline-flex;
