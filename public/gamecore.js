@@ -469,7 +469,8 @@
       role,
       registeredVia: accObj.registeredVia || (role === 'admin' ? 'firebase-console' : 'web'),
       createdAt: accObj.createdAt || new Date().toISOString(),
-      charts: role === 'admin' ? rawCharts : rawCharts.slice(0, MAX_CHARTS_PER_USER)
+      charts: role === 'admin' ? rawCharts : rawCharts.slice(0, MAX_CHARTS_PER_USER),
+      orders: Array.isArray(accObj.orders) ? accObj.orders : (idx !== -1 && Array.isArray(accounts[idx].orders) ? accounts[idx].orders : [])
     };
     if (idx === -1) {
       accounts.unshift(normalized);
@@ -545,7 +546,8 @@
             email: emailKey,
             role: isConsoleAdmin ? 'admin' : 'customer',
             registeredVia: d.registeredVia || (isConsoleAdmin ? 'firebase-console' : 'web'),
-            charts: Array.isArray(d.charts) ? (isConsoleAdmin ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : []
+            charts: Array.isArray(d.charts) ? (isConsoleAdmin ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : [],
+            orders: Array.isArray(d.orders) ? d.orders : []
           });
         }
       });
@@ -596,7 +598,8 @@
           role: resolvedRole,
           registeredVia: resolvedVia,
           createdAt: d.createdAt || accObj.createdAt,
-          charts: Array.isArray(d.charts) ? (resolvedRole === 'admin' ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : []
+          charts: Array.isArray(d.charts) ? (resolvedRole === 'admin' ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : [],
+          orders: Array.isArray(d.orders) ? d.orders : []
         };
 
         if (
@@ -976,10 +979,13 @@
                   <strong>${acc.name} <small>(${acc.email}${roleTag})</small></strong>
                   <span>Đã lưu ${charts.length} hồ sơ bản đồ sao</span>
                   ${charts
-                    .map(
-                      (c) =>
-                        `<div class="gc-acc-subchart">✦ <b>${c.name}</b> — ${String(c.day).padStart(2, '0')}/${String(c.month).padStart(2, '0')}/${c.year} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')} · ${c.placeName}</div>`
-                    )
+                    .map((c, idx) => {
+                      const cid = c.id || `chart_${idx}`;
+                      return `<div class="gc-acc-subchart" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <span>✦ <b>${c.name}</b> — ${String(c.day).padStart(2, '0')}/${String(c.month).padStart(2, '0')}/${c.year} ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')} · ${c.placeName}</span>
+                        <button type="button" class="gc-acc-admin-del-chart" data-owner-email="${acc.email}" data-chart-id="${cid}" title="Xóa lá số này" style="padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(255, 107, 107, 0.35); background: rgba(255, 107, 107, 0.1); color: #ff8a8a; font-size: 11px;">✕</button>
+                      </div>`;
+                    })
                     .join('')}
                 </div>
                 ${
@@ -1430,12 +1436,48 @@
         return;
       }
 
+      const adminDelBtn = e.target.closest('.gc-acc-admin-del-chart');
+      if (adminDelBtn) {
+        const ownerEmail = adminDelBtn.getAttribute('data-owner-email');
+        const chartId = adminDelBtn.getAttribute('data-chart-id');
+        if (ownerEmail && chartId && confirm('Xóa bản đồ sao này khỏi tài khoản?')) {
+          deleteChartFromUser(ownerEmail, chartId);
+          renderAccountDashboard();
+        }
+        return;
+      }
+
       const btn = e.target.closest('.gc-acc-open-chart');
       if (!btn) return;
       try {
         const chartPayload = JSON.parse(btn.getAttribute('data-chart'));
         sessionStorage.setItem('astrolish_natal_payload', JSON.stringify(chartPayload));
-        const qs = new URLSearchParams({
+
+        // Kiểm tra xem bản đồ sao này đã có hồ sơ đăng ký giải mã nào chưa
+        let matchedOrder = null;
+        try {
+          const targetDate = `${String(chartPayload.year || '').padStart(4, '0')}-${String(chartPayload.month || '').padStart(2, '0')}-${String(chartPayload.day || '').padStart(2, '0')}`;
+          const targetTime = `${String(chartPayload.hour ?? '').padStart(2, '0')}:${String(chartPayload.minute ?? '').padStart(2, '0')}`;
+          const targetPlace = normalizeBirthPlaceKey(chartPayload.placeName);
+          const allOrders = [];
+          const regRaw = localStorage.getItem('astrolish_registrations_v1');
+          if (regRaw) {
+            const parsedReg = JSON.parse(regRaw);
+            if (Array.isArray(parsedReg)) allOrders.push(...parsedReg);
+          }
+          const activeUser = getActiveUser();
+          const accs = loadAccounts();
+          const curAcc = accs.find((a) => a.email && activeUser?.email && a.email.toLowerCase() === activeUser.email.toLowerCase());
+          if (curAcc && Array.isArray(curAcc.orders)) allOrders.push(...curAcc.orders);
+
+          matchedOrder = allOrders.find((o) => {
+            if (!o || !o.invoiceCode || o.status === 'cancelled') return false;
+            const oPlace = normalizeBirthPlaceKey(o.birthPlace);
+            return o.birthDate === targetDate && o.birthTime === targetTime && (!oPlace || !targetPlace || oPlace === targetPlace);
+          });
+        } catch (_) {}
+
+        const qsObj = {
           name: chartPayload.name,
           gender: chartPayload.gender || 'female',
           day: chartPayload.day,
@@ -1447,7 +1489,13 @@
           latitude: chartPayload.latitude,
           longitude: chartPayload.longitude,
           timezone: chartPayload.timezone || 7
-        }).toString();
+        };
+        if (matchedOrder) {
+          qsObj.fromOrder = '1';
+          qsObj.orderCode = matchedOrder.invoiceCode;
+          if (matchedOrder.docId) qsObj.orderId = matchedOrder.docId;
+        }
+        const qs = new URLSearchParams(qsObj).toString();
         window.location.href = `/ban-do-sao.html?${qs}`;
       } catch (_) {}
     });

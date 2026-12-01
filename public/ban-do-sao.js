@@ -9,6 +9,52 @@
   const MONO = '\uFE0E';
   const $ = (id) => document.getElementById(id);
 
+  function findMatchingOrderForPayload(payload) {
+    if (!payload) return null;
+    const targetDate = `${String(payload.year || '').padStart(4, '0')}-${String(payload.month || '').padStart(2, '0')}-${String(payload.day || '').padStart(2, '0')}`;
+    const targetTime = `${String(payload.hour ?? '').padStart(2, '0')}:${String(payload.minute ?? '').padStart(2, '0')}`;
+    const targetPlace = String(payload.placeName || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+
+    const candidates = [];
+    try {
+      const regRaw = localStorage.getItem('astrolish_registrations_v1');
+      if (regRaw) {
+        const list = JSON.parse(regRaw);
+        if (Array.isArray(list)) candidates.push(...list);
+      }
+    } catch (_) {}
+    try {
+      const lastRaw = localStorage.getItem('astrolish_last_order_v1') || sessionStorage.getItem('astrolish_last_order_v1');
+      if (lastRaw) candidates.push(JSON.parse(lastRaw));
+    } catch (_) {}
+    try {
+      const activeRaw = localStorage.getItem('astrolish_active_user_v1');
+      const accsRaw = localStorage.getItem('astrolish_accounts_v1');
+      if (activeRaw && accsRaw) {
+        const activeUser = JSON.parse(activeRaw);
+        const accs = JSON.parse(accsRaw);
+        const myAcc = Array.isArray(accs)
+          ? accs.find((a) => a.email && activeUser?.email && a.email.toLowerCase() === activeUser.email.toLowerCase())
+          : null;
+        if (myAcc && Array.isArray(myAcc.orders)) {
+          candidates.push(...myAcc.orders);
+        }
+      }
+    } catch (_) {}
+
+    return (
+      candidates.find((ord) => {
+        if (!ord || !ord.invoiceCode || ord.status === 'cancelled') return false;
+        const ordDate = String(ord.birthDate || '').trim();
+        const ordTime = String(ord.birthTime || '').trim();
+        const ordPlace = String(ord.birthPlace || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+        const sameDateTime = ordDate === targetDate && ordTime === targetTime;
+        if (!sameDateTime) return false;
+        return !ordPlace || !targetPlace || ordPlace === targetPlace;
+      }) || null
+    );
+  }
+
   function getActiveOrderContext(payload) {
     const params = new URLSearchParams(window.location.search);
     const urlFromOrder = params.get('fromOrder') === '1';
@@ -31,9 +77,11 @@
       Number(sessionCtx.hour) === Number(payload.hour) &&
       Number(sessionCtx.minute) === Number(payload.minute);
 
-    if (urlFromOrder || matchesSessionCtx) {
-      const code = urlOrderCode || sessionCtx?.orderCode || '';
-      const id = urlOrderId || sessionCtx?.orderId || '';
+    const matchedStoredOrder = findMatchingOrderForPayload(payload);
+
+    if (urlFromOrder || matchesSessionCtx || matchedStoredOrder) {
+      const code = urlOrderCode || sessionCtx?.orderCode || matchedStoredOrder?.invoiceCode || '';
+      const id = urlOrderId || sessionCtx?.orderId || matchedStoredOrder?.docId || '';
       const qs = new URLSearchParams({
         ...(code ? { code } : {}),
         ...(id ? { id } : {})
@@ -47,6 +95,30 @@
     }
 
     return { isFromOrder: false, orderCode: '', orderId: '', trackingUrl: '' };
+  }
+
+  function applyOrderContextToCtas(orderCtx) {
+    if (!orderCtx || !orderCtx.isFromOrder) return;
+    const deepCtaBtn = $('ncDeepCtaBtn');
+    if (deepCtaBtn) {
+      deepCtaBtn.href = orderCtx.trackingUrl;
+      const spanEl = deepCtaBtn.querySelector('span');
+      if (spanEl) {
+        spanEl.textContent = `✦ XEM LỘ TRÌNH GIẢI MÃ (${orderCtx.orderCode})`;
+      }
+    }
+    const inlineCta = document.querySelector('.nc-b3-inline-cta');
+    if (inlineCta) {
+      inlineCta.href = orderCtx.trackingUrl;
+      const labelSpan = inlineCta.querySelector('span');
+      const actionStrong = inlineCta.querySelector('.nc-b3-inline-cta__action');
+      if (labelSpan) {
+        labelSpan.textContent = `✦ Bản đồ sao này đã đăng ký giải mã (${orderCtx.orderCode}) — kiểm tra tiến trình giải mã`;
+      }
+      if (actionStrong) {
+        actionStrong.textContent = 'Xem lộ trình giải mã →';
+      }
+    }
   }
 
   const SIGN_TRAITS_VI = {
@@ -1096,7 +1168,12 @@
         return;
       }
 
-      // Đã đăng nhập -> đảm bảo bản đồ sao hiện tại đã lưu vào hồ sơ trước khi sang trang đăng ký chuyên sâu
+      // Tài khoản Admin KHÔNG tự động lưu lá số khi bấm sang trang Đăng ký chuyên sâu
+      if (user.role === 'admin') {
+        return;
+      }
+
+      // Khách hàng đã đăng nhập -> đảm bảo bản đồ sao hiện tại đã lưu vào hồ sơ trước khi sang trang đăng ký chuyên sâu
       e.preventDefault();
       await saveCurrentChartForUser(user, payload);
       window.location.href = href;
@@ -1307,10 +1384,37 @@
     } catch (_) {}
   }
 
+  async function syncRemoteOrdersForActiveUser() {
+    const user = getActiveUser();
+    if (!user || !user.email) return;
+    try {
+      const fb = await waitForFirebase(2500);
+      if (!fb || !fb.db || !fb.getDoc) return;
+      const snap = await fb.getDoc(fb.doc(fb.db, 'users', user.email.toLowerCase()));
+      if (!snap.exists()) return;
+      const d = snap.data() || {};
+      if (!Array.isArray(d.orders) || !d.orders.length) return;
+
+      // Lưu đồng bộ mảng orders về localStorage để nhận diện đơn ngay lập tức
+      const accs = loadLocalAccounts();
+      const idx = accs.findIndex((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase());
+      if (idx !== -1) {
+        accs[idx].orders = d.orders;
+        saveLocalAccounts(accs);
+      }
+
+      const orderCtx = getActiveOrderContext(getQueryPayload());
+      if (orderCtx.isFromOrder) {
+        applyOrderContextToCtas(orderCtx);
+      }
+    } catch (_) {}
+  }
+
   initStarCursor();
   initEditModal();
   initAccountAndNavigationGuards();
   observeScrollReveals();
   calculateAndRender(getQueryPayload());
+  syncRemoteOrdersForActiveUser();
   loadSkyTicker();
 })();

@@ -403,12 +403,25 @@ import {
         confirmBtn.innerHTML = '<span>⏳ ĐANG GHI NHẬN &amp; CHUYỂN TỚI TRẠM THEO DÕI...</span>';
 
         // Cập nhật trạng thái đã báo thanh toán vào bộ nhớ local ngay lập tức
-        upsertLocalRegistration({
+        const confirmedOrderPayload = {
           invoiceCode,
+          fullName: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          birthDate: formData.birthDate,
+          birthTime: formData.birthTime,
+          birthPlace: formData.birthPlace,
+          coordSummary: formData.coordSummary || '',
+          note: formData.note || '',
+          addons: selectedAddons,
+          grandTotal,
+          createdDateText: createdDate,
+          createdAtMs: Date.now(),
           status: 'payment_reported',
           paymentReportedByCustomer: true,
           paymentReportedAtIso: new Date().toISOString()
-        });
+        };
+        upsertLocalRegistration(confirmedOrderPayload);
 
         // Chờ quá trình tạo đơn Firestore hoàn tất (nếu đang chạy)
         if (currentSavePromise) {
@@ -420,38 +433,52 @@ import {
           } catch (_) {}
         }
 
+        // Cập nhật đồng thời cả `registrations` lẫn `users/{email}.orders` và ĐỢI hoàn tất trước khi chuyển trang
+        const syncTasks = [];
         if (currentRegistrationDocId) {
-          try {
-            await updateDoc(doc(db, 'registrations', currentRegistrationDocId), {
+          syncTasks.push(
+            updateDoc(doc(db, 'registrations', currentRegistrationDocId), {
               paymentReportedByCustomer: true,
               paymentReportedAt: serverTimestamp(),
               status: 'payment_reported'
-            });
-            upsertLocalRegistration({
-              invoiceCode,
-              docId: currentRegistrationDocId,
-              syncedToFirestore: true,
-              status: 'payment_reported'
-            });
-          } catch (_) {}
+            })
+              .then(() => {
+                upsertLocalRegistration({
+                  invoiceCode,
+                  docId: currentRegistrationDocId,
+                  syncedToFirestore: true,
+                  status: 'payment_reported'
+                });
+              })
+              .catch(() => {})
+          );
+        } else {
+          syncTasks.push(
+            addDoc(collection(db, 'registrations'), {
+              ...confirmedOrderPayload,
+              createdAt: serverTimestamp(),
+              paymentReportedAt: serverTimestamp()
+            })
+              .then((docRef) => {
+                currentRegistrationDocId = docRef.id;
+                upsertLocalRegistration({
+                  invoiceCode,
+                  docId: docRef.id,
+                  syncedToFirestore: true,
+                  status: 'payment_reported'
+                });
+              })
+              .catch(() => {})
+          );
         }
 
-        // Đồng bộ trạng thái thanh toán lên mảng orders trong hồ sơ users/{email}
+        syncTasks.push(saveOrderBackupToUserDoc(confirmedOrderPayload));
+
         try {
-          const activeUser = getActiveUser();
-          const ownerEmail = (activeUser?.email || formData.email || '').trim().toLowerCase();
-          if (ownerEmail) {
-            const uSnap = await getDoc(doc(db, 'users', ownerEmail));
-            if (uSnap.exists()) {
-              const uOrders = Array.isArray(uSnap.data()?.orders) ? uSnap.data().orders : [];
-              const updatedOrders = uOrders.map((o) =>
-                o.invoiceCode === invoiceCode
-                  ? { ...o, status: 'payment_reported', paymentReportedByCustomer: true }
-                  : o
-              );
-              await setDoc(doc(db, 'users', ownerEmail), { orders: updatedOrders }, { merge: true });
-            }
-          }
+          await Promise.race([
+            Promise.allSettled(syncTasks),
+            new Promise((resolve) => setTimeout(resolve, 3000))
+          ]);
         } catch (_) {}
 
         const qs = new URLSearchParams({
@@ -716,6 +743,8 @@ import {
 
   async function ensureFormProfileSavedToUser(userObj, formData) {
     if (!userObj || !userObj.email || !formData) return;
+    // Tài khoản Admin không tự động lưu lá số khách hàng vào tài khoản riêng khi mở/lập hóa đơn
+    if (userObj.role === 'admin') return;
     const payload = buildChartPayloadFromFormData(formData);
     const emailKey = userObj.email.toLowerCase();
     const accounts = loadAccounts();
