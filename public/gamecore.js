@@ -519,7 +519,7 @@
     } catch (_) {}
   }
 
-  async function syncSingleUserFromFirebase(fbUser, preferredName = '') {
+  async function syncSingleUserFromFirebase(fbUser, preferredName = '', { fastTimeoutMs = 1200 } = {}) {
     if (!fbUser || !fbUser.email) return null;
     const emailKey = fbUser.email.toLowerCase();
     const localAcc = loadAccounts().find((a) => a.email && a.email.toLowerCase() === emailKey);
@@ -529,7 +529,7 @@
       preferredName ||
       fbUser.displayName ||
       (defaultRole === 'admin' ? 'Quản Trị Viên' : emailKey.split('@')[0] || 'Khách Lữ Hành');
-    const fb = await waitForFirebase();
+    const fb = await waitForFirebase(1800);
 
     let accObj = {
       uid: fbUser.uid || '',
@@ -541,46 +541,76 @@
       charts: localAcc?.charts || []
     };
 
+    const applyRemoteSnap = (snap) => {
+      if (snap && snap.exists()) {
+        const d = snap.data() || {};
+        // Mọi tài khoản tạo trực tiếp trên Firebase Console (không phải đăng ký qua form web) luôn có quyền Admin ngay lập tức
+        const isConsoleAdmin = d.role === 'admin' || d.registeredVia !== 'web';
+        const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
+        const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
+        const resolvedName =
+          preferredName ||
+          (isConsoleAdmin && (!d.name || d.name === 'Khách Lữ Hành' || d.name === emailKey.split('@')[0])
+            ? fbUser.displayName || 'Quản Trị Viên'
+            : d.name || fallbackName);
+
+        accObj = {
+          uid: fbUser.uid || d.uid || '',
+          name: resolvedName,
+          email: emailKey,
+          role: resolvedRole,
+          registeredVia: resolvedVia,
+          createdAt: d.createdAt || accObj.createdAt,
+          charts: Array.isArray(d.charts) ? (resolvedRole === 'admin' ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : []
+        };
+
+        if (
+          d.role !== resolvedRole ||
+          d.registeredVia !== resolvedVia ||
+          d.name !== resolvedName ||
+          (!d.uid && fbUser.uid)
+        ) {
+          // Đồng bộ ghi ngầm (không chặn UI đăng nhập)
+          syncAccountToFirebase(accObj);
+        }
+      } else {
+        // Tài khoản được tạo trực tiếp từ Firebase Console Authentication -> cấp quyền Admin ngay lập tức
+        accObj.role = 'admin';
+        accObj.registeredVia = 'firebase-console';
+        accObj.name = preferredName || fbUser.displayName || 'Quản Trị Viên';
+        syncAccountToFirebase(accObj);
+      }
+      return upsertLocalAccount(accObj) || accObj;
+    };
+
     if (fb && fb.db && fb.getDoc) {
+      const userRef = fb.doc(fb.db, 'users', emailKey);
+      const getDocPromise = fb.getDoc(userRef);
       try {
-        const userRef = fb.doc(fb.db, 'users', emailKey);
-        const snap = await fb.getDoc(userRef);
-        if (snap.exists()) {
-          const d = snap.data() || {};
-          // Mọi tài khoản tạo trực tiếp trên Firebase Console (không phải đăng ký qua form web) luôn có quyền Admin ngay lập tức
-          const isConsoleAdmin = d.role === 'admin' || d.registeredVia !== 'web';
-          const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
-          const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
-          const resolvedName =
-            preferredName ||
-            (isConsoleAdmin && (!d.name || d.name === 'Khách Lữ Hành' || d.name === emailKey.split('@')[0])
-              ? fbUser.displayName || 'Quản Trị Viên'
-              : d.name || fallbackName);
-
-          accObj = {
-            uid: fbUser.uid || d.uid || '',
-            name: resolvedName,
-            email: emailKey,
-            role: resolvedRole,
-            registeredVia: resolvedVia,
-            createdAt: d.createdAt || accObj.createdAt,
-            charts: Array.isArray(d.charts) ? (resolvedRole === 'admin' ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : []
-          };
-
-          if (
-            d.role !== resolvedRole ||
-            d.registeredVia !== resolvedVia ||
-            d.name !== resolvedName ||
-            (!d.uid && fbUser.uid)
-          ) {
-            await syncAccountToFirebase(accObj);
-          }
+        const snap = await Promise.race([
+          getDocPromise,
+          new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), fastTimeoutMs))
+        ]);
+        if (snap === '__TIMEOUT__') {
+          // Nếu Firestore phản hồi chậm, trả về ngay lập tức và tiếp tục cập nhật ngầm khi nhận được dữ liệu
+          getDocPromise
+            .then((lateSnap) => {
+              const updated = applyRemoteSnap(lateSnap);
+              if (updated) {
+                setActiveUser({
+                  uid: fbUser.uid,
+                  name: updated.name,
+                  email: updated.email,
+                  role: updated.role
+                });
+                if (accModal && accModal.classList.contains('is-open')) {
+                  renderAccountDashboard();
+                }
+              }
+            })
+            .catch(() => {});
         } else {
-          // Tài khoản được tạo trực tiếp từ Firebase Console Authentication -> cấp quyền Admin ngay lập tức
-          accObj.role = 'admin';
-          accObj.registeredVia = 'firebase-console';
-          accObj.name = preferredName || fbUser.displayName || 'Quản Trị Viên';
-          await syncAccountToFirebase(accObj);
+          applyRemoteSnap(snap);
         }
       } catch (_) {}
     }
@@ -760,9 +790,6 @@
     saveBirthProfileToUser,
     updateChartForUser,
     getEditingChartId: () => editingChartId,
-    clearEditingChartId: () => {
-      editingChartId = null;
-    },
     openAccountWithMessage(message) {
       closeModal();
       openAccountModal('login', false);
@@ -1103,6 +1130,7 @@
       const submitBtn = loginForm.querySelector('button[type="submit"]');
       const submitSpan = submitBtn?.querySelector('span');
       const originalLabel = submitSpan ? submitSpan.textContent : '';
+      const modalBox = accModal?.querySelector('.gc-modal__box');
 
       if (!email || !pass) {
         showAccMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
@@ -1111,17 +1139,27 @@
 
       if (submitBtn) submitBtn.disabled = true;
       if (submitSpan) submitSpan.textContent = '✦ ĐANG ĐĂNG NHẬP...';
+      window.AstrolishAuthLoader?.show(
+        modalBox,
+        'ĐANG XÁC THỰC TÀI KHOẢN...',
+        'Đang kết nối vệ tinh The Astrolish để mở khóa hồ sơ của bạn.'
+      );
       isAuthActionInProgress = true;
 
       try {
-        const fb = await waitForFirebase();
+        const fb = await waitForFirebase(2500);
         if (!fb || !fb.auth || !fb.signInWithEmailAndPassword) {
           showAccMsg('Hệ thống xác thực Firebase chưa sẵn sàng. Vui lòng tải lại trang.');
           return;
         }
 
         const cred = await fb.signInWithEmailAndPassword(fb.auth, email, pass);
-        const accObj = await syncSingleUserFromFirebase(cred.user);
+        window.AstrolishAuthLoader?.show(
+          modalBox,
+          'XÁC THỰC THÀNH CÔNG!',
+          'Đang mở khóa dữ liệu hồ sơ bản đồ sao...'
+        );
+        const accObj = await syncSingleUserFromFirebase(cred.user, '', { fastTimeoutMs: 1200 });
         const activeUser = {
           uid: cred.user.uid,
           name: accObj?.name || cred.user.displayName || 'Quản Trị Viên',
@@ -1129,12 +1167,29 @@
           role: accObj?.role || 'admin'
         };
         setActiveUser(activeUser);
+
+        // Nếu đăng nhập bằng tài khoản Admin -> tự động mở trang Admin Dashboard trong tab mới
+        let adminTabBlocked = false;
+        if (activeUser.role === 'admin') {
+          const adminWin = window.open('/admin.html', '_blank', 'noopener');
+          if (!adminWin) adminTabBlocked = true;
+        }
+
         if (await completePendingBirthRedirect(activeUser.email)) return;
         renderAccountDashboard();
+        if (activeUser.role === 'admin') {
+          showAccUserNotice(
+            adminTabBlocked
+              ? '✦ Đăng nhập Admin thành công! Trình duyệt đang chặn tự mở tab mới — bạn hãy bấm nút "MỞ DASHBOARD →" bên dưới nhé.'
+              : '✦ Đăng nhập Admin thành công! Trang Quản Trị (Admin Dashboard) đã được tự động mở trong tab mới.',
+            false
+          );
+        }
       } catch (err) {
         showAccMsg(getFirebaseAuthErrorMessage(err, 'login'));
       } finally {
         isAuthActionInProgress = false;
+        window.AstrolishAuthLoader?.hide(modalBox);
         if (submitBtn) submitBtn.disabled = false;
         if (submitSpan && originalLabel) submitSpan.textContent = originalLabel;
       }
@@ -1149,6 +1204,7 @@
       const email = ($('accRegEmail')?.value || '').trim();
       const pass = $('accRegPass')?.value || '';
       const confirm = $('accRegPassConfirm')?.value || '';
+      const modalBox = accModal?.querySelector('.gc-modal__box');
 
       if (pass !== confirm) {
         showAccMsg('Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.');
@@ -1164,10 +1220,15 @@
       const originalLabel = submitSpan ? submitSpan.textContent : '';
       if (submitBtn) submitBtn.disabled = true;
       if (submitSpan) submitSpan.textContent = '✦ ĐANG TẠO TÀI KHOẢN...';
+      window.AstrolishAuthLoader?.show(
+        modalBox,
+        'ĐANG KHỞI TẠO TÀI KHOẢN...',
+        'Đang thiết lập trạm lưu trữ bản đồ sao dành riêng cho bạn.'
+      );
       isAuthActionInProgress = true;
 
       try {
-        const fb = await waitForFirebase();
+        const fb = await waitForFirebase(2500);
         if (!fb || !fb.auth || !fb.createUserWithEmailAndPassword) {
           showAccMsg('Hệ thống xác thực Firebase chưa sẵn sàng. Vui lòng tải lại trang.');
           return;
@@ -1185,7 +1246,11 @@
           charts: []
         };
         upsertLocalAccount(newAcc);
-        await syncAccountToFirebase(newAcc);
+        // Đồng bộ Firestore với giới hạn chờ ngắn để tạo tài khoản nhanh tức thì
+        await Promise.race([
+          syncAccountToFirebase(newAcc),
+          new Promise((resolve) => setTimeout(resolve, 900))
+        ]);
 
         const activeUser = {
           uid: cred.user.uid,
@@ -1201,6 +1266,7 @@
         showAccMsg(getFirebaseAuthErrorMessage(err, 'register'));
       } finally {
         isAuthActionInProgress = false;
+        window.AstrolishAuthLoader?.hide(modalBox);
         if (submitBtn) submitBtn.disabled = false;
         if (submitSpan && originalLabel) submitSpan.textContent = originalLabel;
       }

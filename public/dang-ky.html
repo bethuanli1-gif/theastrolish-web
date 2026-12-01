@@ -7,6 +7,9 @@
   <meta name="description" content="Đăng ký giải mã bản đồ sao cá nhân thủ công từ The Astrolish. Phân tích chuyên sâu từng ý nghĩa hành tinh, 12 nhà, lời khuyên cuộc sống và các chủ đề mở rộng." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="stylesheet" href="/theme-gamecore.css" />
 </head>
 <body class="gc-retro-page gc-register-page">
@@ -155,6 +158,23 @@
 
     <!-- KHU VỰC 2: FORM ĐĂNG KÝ & CHỌN CHỦ ĐỀ PHỤ (+10K/CHỦ ĐỀ) -->
     <section class="rg-form-section rp-reveal" id="journal-signup">
+      <!-- Thanh trạng thái bắt buộc đăng nhập & lưu hồ sơ trước khi đăng ký chuyên sâu -->
+      <div
+        id="rgAuthStatusBar"
+        style="margin-bottom: 22px; padding: 18px 22px; border-radius: 16px; border: 1px solid rgba(244, 180, 26, 0.42); background: rgba(244, 180, 26, 0.08); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;"
+      >
+        <div id="rgAuthStatusText" style="color: var(--cream); font-size: 14px; line-height: 1.55; flex: 1; min-width: 240px;">
+          ✦ <strong style="color: var(--gold);">Yêu cầu tài khoản:</strong> Bạn cần <strong>Tạo tài khoản và Đăng nhập</strong> để lưu lại hồ sơ bản đồ sao trước khi gửi đơn đăng ký giải mã chuyên sâu.
+        </div>
+        <button
+          type="button"
+          id="rgOpenAuthBtn"
+          style="padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(244, 180, 26, 0.65); background: var(--gold); color: #000000; font-family: var(--f-mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;"
+        >
+          ✦ TẠO TÀI KHOẢN / ĐĂNG NHẬP
+        </button>
+      </div>
+
       <form id="rgBookingForm" class="rg-form-layout">
 
         <!-- Bước 1: Thông tin cá nhân & tọa độ sinh -->
@@ -311,6 +331,67 @@
       <div class="rg-invoice-sheet" id="rgInvoiceSheet"></div>
     </section>
   </main>
+
+  <!-- Modal Bắt Buộc Tạo Tài Khoản / Đăng Nhập Để Lưu Hồ Sơ Trước Khi Đăng Ký Chuyên Sâu -->
+  <div class="gc-modal" id="rgAuthGateModal" aria-hidden="true">
+    <div class="gc-modal__box gc-account-modal__box" style="max-width: 560px;">
+      <button class="gc-modal__close" id="rgAuthGateClose" type="button" aria-label="Đóng">✕</button>
+      <div class="gc-acc-pending-banner">
+        ✦ Bắt buộc <strong>Tạo tài khoản &amp; Đăng nhập</strong> để lưu hồ sơ bản đồ sao của bạn trước khi tiến hành lập hóa đơn đăng ký giải mã chuyên sâu.
+      </div>
+      <h2 style="white-space: normal; overflow-wrap: break-word; font-size: clamp(1.25rem, 2vw, 1.7rem); line-height: 1.35; padding-right: 36px;">
+        Tạo Tài Khoản &amp; Lưu Hồ Sơ
+      </h2>
+      <p class="lead" style="margin-bottom: 18px;">
+        Hồ sơ ngày giờ sinh của bạn sẽ được lưu trữ an toàn để đội ngũ The Astrolish đối chiếu và phục vụ tra cứu lâu dài.
+      </p>
+
+      <div class="gc-acc-tabs" role="tablist">
+        <button type="button" class="gc-acc-tab is-active" data-rg-auth-tab="register">TẠO TÀI KHOẢN MỚI</button>
+        <button type="button" class="gc-acc-tab" data-rg-auth-tab="login">ĐĂNG NHẬP</button>
+      </div>
+
+      <div class="gc-acc-msg" id="rgAuthGateMsg" hidden></div>
+
+      <form id="rgGateRegisterForm" class="gc-acc-form">
+        <div class="gc-field">
+          <label for="rgGateRegName">HỌ VÀ TÊN CỦA BẠN</label>
+          <input type="text" id="rgGateRegName" placeholder="Nhập họ và tên..." required />
+        </div>
+        <div class="gc-field">
+          <label for="rgGateRegEmail">EMAIL TÀI KHOẢN</label>
+          <input type="email" id="rgGateRegEmail" placeholder="email@vi-du.com..." required />
+        </div>
+        <div class="gc-row2">
+          <div class="gc-field">
+            <label for="rgGateRegPass">MẬT KHẨU (TỐI THIỂU 6 KÝ TỰ)</label>
+            <input type="password" id="rgGateRegPass" placeholder="Nhập mật khẩu..." minlength="6" required />
+          </div>
+          <div class="gc-field">
+            <label for="rgGateRegPassConfirm">NHẬP LẠI MẬT KHẨU</label>
+            <input type="password" id="rgGateRegPassConfirm" placeholder="Xác nhận mật khẩu..." minlength="6" required />
+          </div>
+        </div>
+        <button type="submit" class="gc-cta" id="rgGateRegSubmitBtn">
+          <span>✦ TẠO TÀI KHOẢN, LƯU HỒ SƠ &amp; TIẾP TỤC</span>
+        </button>
+      </form>
+
+      <form id="rgGateLoginForm" class="gc-acc-form" hidden>
+        <div class="gc-field">
+          <label for="rgGateLoginEmail">EMAIL ĐÃ ĐĂNG KÝ</label>
+          <input type="email" id="rgGateLoginEmail" placeholder="Nhập email của bạn..." required />
+        </div>
+        <div class="gc-field">
+          <label for="rgGateLoginPass">MẬT KHẨU</label>
+          <input type="password" id="rgGateLoginPass" placeholder="Nhập mật khẩu..." required />
+        </div>
+        <button type="submit" class="gc-cta" id="rgGateLoginSubmitBtn">
+          <span>✦ ĐĂNG NHẬP, LƯU HỒ SƠ &amp; TIẾP TỤC</span>
+        </button>
+      </form>
+    </div>
+  </div>
 
   <script src="/vn-locations.js"></script>
   <script type="module" src="/dang-ky.js"></script>

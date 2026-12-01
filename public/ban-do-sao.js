@@ -694,6 +694,544 @@
     }
   }
 
+  /* ---------- 5B. Tài khoản, Cảnh báo chưa lưu khi về Trang chủ & Bắt buộc đăng nhập trước khi Đăng ký chuyên sâu ---------- */
+  const ACC_USERS_KEY = 'astrolish_accounts_v1';
+  const ACC_SESSION_KEY = 'astrolish_active_user_v1';
+  const MAX_CHARTS_PER_USER = 3;
+
+  function loadLocalAccounts() {
+    try {
+      const raw = localStorage.getItem(ACC_USERS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  function saveLocalAccounts(list) {
+    try {
+      localStorage.setItem(ACC_USERS_KEY, JSON.stringify(list));
+    } catch (_) {}
+  }
+
+  function getActiveUser() {
+    try {
+      const raw = localStorage.getItem(ACC_SESSION_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
+
+  function setActiveUser(userObj) {
+    try {
+      if (userObj) {
+        localStorage.setItem(ACC_SESSION_KEY, JSON.stringify(userObj));
+      } else {
+        localStorage.removeItem(ACC_SESSION_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function waitForFirebase(timeoutMs = 5000) {
+    if (window.AstrolishFirebase) return Promise.resolve(window.AstrolishFirebase);
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (fb) => {
+        if (settled) return;
+        settled = true;
+        window.removeEventListener('astrolish-firebase-ready', onReady);
+        resolve(fb || window.AstrolishFirebase || null);
+      };
+      const onReady = (e) => done(e?.detail || window.AstrolishFirebase);
+      window.addEventListener('astrolish-firebase-ready', onReady, { once: true });
+      setTimeout(() => done(window.AstrolishFirebase || null), timeoutMs);
+    });
+  }
+
+  function upsertLocalAccount(accObj) {
+    if (!accObj || !accObj.email) return null;
+    const emailKey = accObj.email.toLowerCase();
+    const role = accObj.role || 'customer';
+    const rawCharts = Array.isArray(accObj.charts) ? accObj.charts : [];
+    const accounts = loadLocalAccounts();
+    const idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === emailKey);
+    const normalized = {
+      uid: accObj.uid || '',
+      name: accObj.name || (role === 'admin' ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+      email: emailKey,
+      role,
+      registeredVia: accObj.registeredVia || (role === 'admin' ? 'firebase-console' : 'web'),
+      createdAt: accObj.createdAt || new Date().toISOString(),
+      charts: role === 'admin' ? rawCharts : rawCharts.slice(0, MAX_CHARTS_PER_USER)
+    };
+    if (idx === -1) {
+      accounts.unshift(normalized);
+    } else {
+      accounts[idx] = { ...accounts[idx], ...normalized };
+    }
+    saveLocalAccounts(accounts);
+    return normalized;
+  }
+
+  async function syncAccountToFirebase(accObj) {
+    if (!accObj || !accObj.email) return false;
+    const fb = await waitForFirebase();
+    if (!fb || !fb.db) return false;
+    try {
+      const emailKey = accObj.email.toLowerCase();
+      const isAdmin = accObj.role === 'admin';
+      const chartsList = Array.isArray(accObj.charts) ? accObj.charts : [];
+      await fb.setDoc(
+        fb.doc(fb.db, 'users', emailKey),
+        {
+          uid: accObj.uid || '',
+          name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+          email: emailKey,
+          role: accObj.role || 'customer',
+          registeredVia: accObj.registeredVia || (isAdmin ? 'firebase-console' : 'web'),
+          charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
+          updatedAt: fb.serverTimestamp()
+        },
+        { merge: true }
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function syncSingleUserFromFirebase(fbUser, preferredName = '') {
+    if (!fbUser || !fbUser.email) return null;
+    const emailKey = fbUser.email.toLowerCase();
+    const localAcc = loadLocalAccounts().find((a) => a.email && a.email.toLowerCase() === emailKey);
+    const isLocalWebCustomer = localAcc && localAcc.registeredVia === 'web' && localAcc.role !== 'admin';
+    const defaultRole = isLocalWebCustomer ? 'customer' : 'admin';
+    const fallbackName =
+      preferredName ||
+      fbUser.displayName ||
+      (defaultRole === 'admin' ? 'Quản Trị Viên' : emailKey.split('@')[0] || 'Khách Lữ Hành');
+    const fb = await waitForFirebase();
+
+    let accObj = {
+      uid: fbUser.uid || '',
+      name: fallbackName,
+      email: emailKey,
+      role: defaultRole,
+      registeredVia: defaultRole === 'admin' ? 'firebase-console' : 'web',
+      createdAt: new Date().toISOString(),
+      charts: localAcc?.charts || []
+    };
+
+    if (fb && fb.db && fb.getDoc) {
+      try {
+        const snap = await Promise.race([
+          fb.getDoc(fb.doc(fb.db, 'users', emailKey)),
+          new Promise((resolve) => setTimeout(() => resolve(null), 1200))
+        ]);
+        if (snap && snap.exists()) {
+          const d = snap.data() || {};
+          const isConsoleAdmin = d.role === 'admin' || d.registeredVia !== 'web';
+          const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
+          const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
+          accObj = {
+            uid: fbUser.uid || d.uid || '',
+            name: preferredName || d.name || fallbackName,
+            email: emailKey,
+            role: resolvedRole,
+            registeredVia: resolvedVia,
+            createdAt: d.createdAt || accObj.createdAt,
+            charts: Array.isArray(d.charts)
+              ? resolvedRole === 'admin'
+                ? d.charts
+                : d.charts.slice(0, MAX_CHARTS_PER_USER)
+              : []
+          };
+        }
+      } catch (_) {}
+    }
+
+    return upsertLocalAccount(accObj) || accObj;
+  }
+
+  function isSameChartProfile(a, b) {
+    if (!a || !b) return false;
+    return (
+      String(a.name || '').trim().toLowerCase() === String(b.name || '').trim().toLowerCase() &&
+      Number(a.day) === Number(b.day) &&
+      Number(a.month) === Number(b.month) &&
+      Number(a.year) === Number(b.year) &&
+      Number(a.hour) === Number(b.hour) &&
+      Number(a.minute) === Number(b.minute)
+    );
+  }
+
+  async function saveCurrentChartForUser(userObj, payload) {
+    if (!userObj || !userObj.email || !payload) return { ok: false };
+    const emailKey = userObj.email.toLowerCase();
+    const accounts = loadLocalAccounts();
+    let idx = accounts.findIndex((a) => a.email && a.email.toLowerCase() === emailKey);
+    if (idx === -1) {
+      accounts.unshift({
+        uid: userObj.uid || '',
+        name: userObj.name || 'Khách Lữ Hành',
+        email: emailKey,
+        role: userObj.role || 'customer',
+        registeredVia: userObj.role === 'admin' ? 'firebase-console' : 'web',
+        createdAt: new Date().toISOString(),
+        charts: []
+      });
+      idx = 0;
+    }
+
+    accounts[idx].charts = Array.isArray(accounts[idx].charts) ? accounts[idx].charts : [];
+    const exists = accounts[idx].charts.some((c) => isSameChartProfile(c, payload));
+    if (exists) {
+      return { ok: true, alreadySaved: true };
+    }
+
+    const isAdmin = accounts[idx].role === 'admin' || userObj.role === 'admin';
+    if (!isAdmin && accounts[idx].charts.length >= MAX_CHARTS_PER_USER) {
+      return { ok: false, reason: 'limit_reached' };
+    }
+
+    accounts[idx].charts.unshift({
+      id: 'chart_' + Date.now(),
+      savedAt: new Date().toLocaleDateString('vi-VN'),
+      ...payload
+    });
+    saveLocalAccounts(accounts);
+    await Promise.race([
+      syncAccountToFirebase(accounts[idx]),
+      new Promise((resolve) => setTimeout(resolve, 1800))
+    ]);
+    return { ok: true, saved: true };
+  }
+
+  function showSavedToast(htmlMsg) {
+    const toast = $('ncSavedToast');
+    if (!toast) return;
+    toast.innerHTML = htmlMsg;
+    toast.hidden = false;
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => {
+      toast.hidden = true;
+    }, 5500);
+  }
+
+  function getAuthErrorVi(err, mode) {
+    const code = err?.code || '';
+    switch (code) {
+      case 'auth/invalid-email':
+        return 'Địa chỉ email không hợp lệ. Vui lòng kiểm tra lại.';
+      case 'auth/invalid-credential':
+      case 'auth/user-not-found':
+      case 'auth/wrong-password':
+        return 'Email hoặc mật khẩu chưa chính xác. Nếu chưa có tài khoản, hãy chọn tab "Tạo tài khoản mới".';
+      case 'auth/email-already-in-use':
+        return 'Email này đã được đăng ký. Vui lòng chuyển sang tab Đăng nhập.';
+      case 'auth/weak-password':
+        return 'Mật khẩu quá yếu. Vui lòng nhập tối thiểu 6 ký tự.';
+      case 'auth/too-many-requests':
+        return 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.';
+      default:
+        return mode === 'register'
+          ? 'Không thể tạo tài khoản lúc này. Vui lòng kiểm tra thông tin và thử lại.'
+          : 'Đăng nhập chưa thành công. Vui lòng kiểm tra email và mật khẩu.';
+    }
+  }
+
+  function initAccountAndNavigationGuards() {
+    const unsavedModal = $('ncUnsavedWarnModal');
+    const unsavedClose = $('ncUnsavedWarnClose');
+    const unsavedStay = $('ncUnsavedStayBtn');
+    const unsavedLeave = $('ncUnsavedLeaveBtn');
+    const unsavedCreateAcc = $('ncUnsavedCreateAccBtn');
+
+    const authModal = $('ncAuthGateModal');
+    const authClose = $('ncAuthGateClose');
+    const authBanner = $('ncAuthGateBanner');
+    const authMsg = $('ncAuthGateMsg');
+    const regForm = $('ncGateRegisterForm');
+    const loginForm = $('ncGateLoginForm');
+
+    let pendingLeaveHref = '/';
+    let pendingPostAuthMode = 'save_only'; // 'save_only' | 'register_deep'
+    let pendingDeepRegHref = '';
+
+    const closeUnsavedModal = () => {
+      if (!unsavedModal) return;
+      unsavedModal.classList.remove('is-open');
+      unsavedModal.setAttribute('aria-hidden', 'true');
+    };
+    const openUnsavedModal = (targetHref) => {
+      if (!unsavedModal) return;
+      pendingLeaveHref = targetHref || '/';
+      unsavedModal.classList.add('is-open');
+      unsavedModal.setAttribute('aria-hidden', 'false');
+    };
+
+    const showGateMsg = (text, isErr = true) => {
+      if (!authMsg) return;
+      authMsg.textContent = text;
+      authMsg.className = 'gc-acc-msg ' + (isErr ? 'is-err' : 'is-ok');
+      authMsg.hidden = false;
+    };
+
+    const switchGateTab = (tabName) => {
+      if (authMsg) authMsg.hidden = true;
+      document.querySelectorAll('[data-nc-auth-tab]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.getAttribute('data-nc-auth-tab') === tabName);
+      });
+      if (regForm) regForm.hidden = tabName !== 'register';
+      if (loginForm) loginForm.hidden = tabName !== 'login';
+    };
+
+    const closeAuthModal = () => {
+      if (!authModal) return;
+      authModal.classList.remove('is-open');
+      authModal.setAttribute('aria-hidden', 'true');
+    };
+
+    const openAuthModal = (mode = 'save_only', deepRegHref = '') => {
+      if (!authModal) return;
+      pendingPostAuthMode = mode;
+      pendingDeepRegHref = deepRegHref || '';
+      const payload = getQueryPayload();
+
+      if ($('ncGateRegName') && !$('ncGateRegName').value && payload?.name && payload.name !== 'Khách Lữ Hành Vũ Trụ') {
+        $('ncGateRegName').value = payload.name;
+      }
+
+      if (authBanner) {
+        authBanner.innerHTML =
+          mode === 'register_deep'
+            ? '✦ Để <strong>Đăng ký giải mã chuyên sâu</strong>, bạn bắt buộc cần <strong>Tạo tài khoản</strong> (hoặc Đăng nhập) để lưu giữ hồ sơ bản đồ sao của bạn trước.'
+            : '✦ Tạo tài khoản miễn phí ngay bên dưới để <strong>lưu trữ bản đồ sao hiện tại</strong> vào hồ sơ của bạn — không lo bị mất khi chuyển trang.';
+      }
+
+      switchGateTab('register');
+      authModal.classList.add('is-open');
+      authModal.setAttribute('aria-hidden', 'false');
+    };
+
+    document.querySelectorAll('[data-nc-auth-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchGateTab(btn.getAttribute('data-nc-auth-tab')));
+    });
+
+    if (unsavedClose) unsavedClose.addEventListener('click', closeUnsavedModal);
+    if (unsavedStay) unsavedStay.addEventListener('click', closeUnsavedModal);
+    if (unsavedLeave) {
+      unsavedLeave.addEventListener('click', () => {
+        closeUnsavedModal();
+        window.location.href = pendingLeaveHref || '/';
+      });
+    }
+    if (unsavedCreateAcc) {
+      unsavedCreateAcc.addEventListener('click', () => {
+        closeUnsavedModal();
+        openAuthModal('save_only', '');
+      });
+    }
+    if (unsavedModal) {
+      unsavedModal.addEventListener('click', (e) => {
+        if (e.target === unsavedModal) closeUnsavedModal();
+      });
+    }
+
+    if (authClose) authClose.addEventListener('click', closeAuthModal);
+    if (authModal) {
+      authModal.addEventListener('click', (e) => {
+        if (e.target === authModal) closeAuthModal();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeUnsavedModal();
+        closeAuthModal();
+      }
+    });
+
+    // 1. Chặn bấm về Trang chủ khi khách CHƯA ĐĂNG NHẬP để cảnh báo mất bản đồ sao chưa lưu
+    document.querySelectorAll('.rp-topbar a[href="/"], .rp-topbar a[href="/index.html"]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        const user = getActiveUser();
+        const orderCtx = getActiveOrderContext(getQueryPayload());
+        if (!user && !orderCtx.isFromOrder) {
+          e.preventDefault();
+          openUnsavedModal(link.getAttribute('href') || '/');
+        }
+      });
+    });
+
+    // 2. Bắt buộc Tạo tài khoản & Đăng nhập để lưu hồ sơ trước khi sang /dang-ky.html (Đăng ký chuyên sâu)
+    document.addEventListener('click', async (e) => {
+      const ctaLink = e.target.closest('#ncDeepCtaBtn, .nc-b3-inline-cta');
+      if (!ctaLink) return;
+      const href = ctaLink.getAttribute('href') || '';
+      if (!href.includes('/dang-ky.html')) return; // Nếu đang dẫn sang /theo-doi-don-hang.html thì đi thẳng
+
+      const user = getActiveUser();
+      const payload = getQueryPayload();
+
+      if (!user) {
+        e.preventDefault();
+        openAuthModal('register_deep', href);
+        return;
+      }
+
+      // Đã đăng nhập -> đảm bảo bản đồ sao hiện tại đã lưu vào hồ sơ trước khi sang trang đăng ký chuyên sâu
+      e.preventDefault();
+      await saveCurrentChartForUser(user, payload);
+      window.location.href = href;
+    });
+
+    async function completeAuthFlow(activeUser) {
+      setActiveUser(activeUser);
+      const payload = getQueryPayload();
+      const saveRes = await saveCurrentChartForUser(activeUser, payload);
+      closeAuthModal();
+
+      if (pendingPostAuthMode === 'register_deep' && pendingDeepRegHref) {
+        window.location.href = pendingDeepRegHref;
+        return;
+      }
+
+      if (saveRes?.reason === 'limit_reached') {
+        showSavedToast(
+          '✦ Đăng nhập thành công! Tài khoản của bạn đã lưu đủ 3/3 bản đồ sao. Hãy vào mục "Bản đồ sao của tôi" ở Trang chủ để quản lý danh sách.'
+        );
+      } else {
+        showSavedToast(
+          '✦ Đã lưu bản đồ sao vào hồ sơ tài khoản của bạn thành công! Giờ bạn có thể yên tâm quay về Trang chủ hoặc đăng ký giải mã chuyên sâu.'
+        );
+      }
+    }
+
+    // 3. Submit Tạo tài khoản mới trên trang Bản đồ sao
+    if (regForm) {
+      regForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = ($('ncGateRegName')?.value || '').trim();
+        const email = ($('ncGateRegEmail')?.value || '').trim();
+        const pass = $('ncGateRegPass')?.value || '';
+        const confirmPass = $('ncGateRegPassConfirm')?.value || '';
+        const btn = $('ncGateRegSubmitBtn');
+        const btnSpan = btn?.querySelector('span');
+        const oldText = btnSpan ? btnSpan.textContent : '';
+        const authModalBox = authModal?.querySelector('.gc-modal__box');
+
+        if (pass !== confirmPass) {
+          showGateMsg('Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.');
+          return;
+        }
+        if (pass.length < 6) {
+          showGateMsg('Mật khẩu phải có ít nhất 6 ký tự.');
+          return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (btnSpan) btnSpan.textContent = '✦ ĐANG TẠO TÀI KHOẢN & LƯU HỒ SƠ...';
+        window.AstrolishAuthLoader?.show(
+          authModalBox,
+          'ĐANG KHỞI TẠO TÀI KHOẢN...',
+          'Đang lưu bản đồ sao hiện tại vào hồ sơ của bạn...'
+        );
+
+        try {
+          const fb = await waitForFirebase(2500);
+          if (!fb || !fb.auth || !fb.createUserWithEmailAndPassword) {
+            showGateMsg('Hệ thống xác thực Firebase chưa sẵn sàng. Vui lòng tải lại trang.');
+            return;
+          }
+          const cred = await fb.createUserWithEmailAndPassword(fb.auth, email, pass);
+          const emailKey = (cred.user.email || email).toLowerCase();
+          const newAcc = {
+            uid: cred.user.uid,
+            name: name || 'Khách Lữ Hành',
+            email: emailKey,
+            role: 'customer',
+            registeredVia: 'web',
+            createdAt: new Date().toISOString(),
+            charts: []
+          };
+          upsertLocalAccount(newAcc);
+          await Promise.race([
+            syncAccountToFirebase(newAcc),
+            new Promise((resolve) => setTimeout(resolve, 900))
+          ]);
+
+          await completeAuthFlow({
+            uid: cred.user.uid,
+            name: newAcc.name,
+            email: newAcc.email,
+            role: newAcc.role
+          });
+        } catch (err) {
+          showGateMsg(getAuthErrorVi(err, 'register'));
+        } finally {
+          window.AstrolishAuthLoader?.hide(authModalBox);
+          if (btn) btn.disabled = false;
+          if (btnSpan && oldText) btnSpan.textContent = oldText;
+        }
+      });
+    }
+
+    // 4. Submit Đăng nhập trên trang Bản đồ sao
+    if (loginForm) {
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = ($('ncGateLoginEmail')?.value || '').trim();
+        const pass = $('ncGateLoginPass')?.value || '';
+        const btn = $('ncGateLoginSubmitBtn');
+        const btnSpan = btn?.querySelector('span');
+        const oldText = btnSpan ? btnSpan.textContent : '';
+        const authModalBox = authModal?.querySelector('.gc-modal__box');
+
+        if (!email || !pass) {
+          showGateMsg('Vui lòng nhập đầy đủ email và mật khẩu.');
+          return;
+        }
+
+        if (btn) btn.disabled = true;
+        if (btnSpan) btnSpan.textContent = '✦ ĐANG ĐĂNG NHẬP & ĐỒNG BỘ...';
+        window.AstrolishAuthLoader?.show(
+          authModalBox,
+          'ĐANG XÁC THỰC TÀI KHOẢN...',
+          'Đang mở khóa hồ sơ bản đồ sao của bạn...'
+        );
+
+        try {
+          const fb = await waitForFirebase(2500);
+          if (!fb || !fb.auth || !fb.signInWithEmailAndPassword) {
+            showGateMsg('Hệ thống xác thực Firebase chưa sẵn sàng. Vui lòng tải lại trang.');
+            return;
+          }
+          const cred = await fb.signInWithEmailAndPassword(fb.auth, email, pass);
+          const accObj = await syncSingleUserFromFirebase(cred.user);
+          const resolvedRole = accObj?.role || 'customer';
+          if (resolvedRole === 'admin') {
+            window.open('/admin.html', '_blank', 'noopener');
+          }
+          await completeAuthFlow({
+            uid: cred.user.uid,
+            name: accObj?.name || cred.user.displayName || 'Khách Lữ Hành',
+            email: accObj?.email || (cred.user.email || email).toLowerCase(),
+            role: resolvedRole
+          });
+        } catch (err) {
+          showGateMsg(getAuthErrorVi(err, 'login'));
+        } finally {
+          window.AstrolishAuthLoader?.hide(authModalBox);
+          if (btn) btn.disabled = false;
+          if (btnSpan && oldText) btnSpan.textContent = oldText;
+        }
+      });
+    }
+  }
+
   /* ---------- 6. Scroll Reveal & Sky Ticker ---------- */
   let revealObserver = null;
   function observeScrollReveals() {
@@ -757,6 +1295,7 @@
 
   initStarCursor();
   initEditModal();
+  initAccountAndNavigationGuards();
   observeScrollReveals();
   calculateAndRender(getQueryPayload());
   loadSkyTicker();

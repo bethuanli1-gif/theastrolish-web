@@ -11,7 +11,9 @@ import {
   doc, 
   updateDoc, 
   deleteDoc,
-  serverTimestamp
+  serverTimestamp,
+  showAuthLoading,
+  hideAuthLoading
 } from './firebase-config.js';
 
 const LOCAL_REGISTRATIONS_KEY = 'astrolish_registrations_v1';
@@ -97,7 +99,19 @@ function getOrderTimestampMs(data) {
 
 // 1. Theo dõi trạng thái đăng nhập
 const ACC_SESSION_KEY = 'astrolish_active_user_v1';
+try {
+  const cachedSession = JSON.parse(localStorage.getItem(ACC_SESSION_KEY) || 'null');
+  if (cachedSession && cachedSession.role === 'admin') {
+    showAuthLoading(
+      $('authSection'),
+      'ĐANG MỞ DASHBOARD QUẢN TRỊ...',
+      'Đang khôi phục phiên đăng nhập Quản trị viên...'
+    );
+  }
+} catch (_) {}
+
 onAuthStateChanged(auth, (user) => {
+  hideAuthLoading($('authSection'));
   if (user) {
     try {
       localStorage.setItem(
@@ -130,19 +144,31 @@ $('loginForm')?.addEventListener('submit', async (e) => {
   const password = $('adminPassword').value;
   const errBox = $('authError');
   const btn = $('loginBtn');
+  const authBox = $('authSection');
 
   errBox.style.display = 'none';
   btn.disabled = true;
   btn.textContent = 'Đang xác thực...';
+  showAuthLoading(
+    authBox,
+    'ĐANG XÁC THỰC QUẢN TRỊ VIÊN...',
+    'Đang kết nối cổng quản trị The Astrolish...'
+  );
 
   try {
     await signInWithEmailAndPassword(auth, email, password);
+    showAuthLoading(
+      authBox,
+      'ĐĂNG NHẬP THÀNH CÔNG!',
+      'Đang mở Dashboard Quản Trị...'
+    );
   } catch (err) {
+    hideAuthLoading(authBox);
     errBox.style.display = 'block';
     errBox.textContent = 'Đăng nhập thất bại: ' + (err.message || 'Sai email hoặc mật khẩu');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Đăng Nhập Dashboard';
+    btn.textContent = '✦ Đăng Nhập Dashboard';
   }
 });
 
