@@ -2,12 +2,13 @@
 import { 
   auth, 
   db, 
-  signInWithEmailAndPassword, 
   onAuthStateChanged, 
   signOut,
   collection, 
   addDoc,
-  getDocs, 
+  getDocs,
+  getDoc,
+  setDoc,
   doc, 
   updateDoc, 
   deleteDoc,
@@ -97,85 +98,125 @@ function getOrderTimestampMs(data) {
   return 0;
 }
 
-// 1. Theo dõi trạng thái đăng nhập
+// 1. Bảo vệ truy cập Admin: Chặn hoàn toàn nếu chưa đăng nhập hoặc tài khoản không phải Admin
 const ACC_SESSION_KEY = 'astrolish_active_user_v1';
-try {
-  const cachedSession = JSON.parse(localStorage.getItem(ACC_SESSION_KEY) || 'null');
-  if (cachedSession && cachedSession.role === 'admin') {
-    showAuthLoading(
-      $('authSection'),
-      'ĐANG MỞ DASHBOARD QUẢN TRỊ...',
-      'Đang khôi phục phiên đăng nhập Quản trị viên...'
-    );
-  }
-} catch (_) {}
+let denyRedirectTimer = null;
 
-onAuthStateChanged(auth, (user) => {
-  hideAuthLoading($('authSection'));
-  if (user) {
-    try {
-      localStorage.setItem(
-        ACC_SESSION_KEY,
-        JSON.stringify({
-          uid: user.uid,
-          name: user.displayName || 'Quản Trị Viên',
-          email: (user.email || '').toLowerCase(),
-          role: 'admin'
-        })
-      );
-    } catch (_) {}
-    $('authSection').style.display = 'none';
-    $('dashboardSection').style.display = 'block';
-    $('adminUserEmail').textContent = user.email;
-    loadRegistrations();
-  } else {
+function blockNonAdminAccess(title, description) {
+  hideAuthLoading($('adminGuardChecking'));
+  if ($('adminGuardChecking')) $('adminGuardChecking').style.display = 'none';
+  if ($('dashboardSection')) $('dashboardSection').style.display = 'none';
+  if ($('adminAccessDenied')) {
+    $('adminAccessDenied').style.display = 'block';
+    if ($('adminDeniedTitle')) $('adminDeniedTitle').textContent = title;
+    if ($('adminDeniedDesc')) $('adminDeniedDesc').textContent = description;
+  }
+
+  let sec = 3;
+  const cdEl = $('adminDeniedCountdown');
+  if (cdEl) cdEl.textContent = `Tự động chuyển về Trang chủ sau ${sec} giây...`;
+  clearInterval(denyRedirectTimer);
+  denyRedirectTimer = setInterval(() => {
+    sec--;
+    if (sec <= 0) {
+      clearInterval(denyRedirectTimer);
+      window.location.replace('/index.html');
+    } else if (cdEl) {
+      cdEl.textContent = `Tự động chuyển về Trang chủ sau ${sec} giây...`;
+    }
+  }, 1000);
+}
+
+async function verifyIsAdminUser(fbUser) {
+  if (!fbUser || !fbUser.email) return false;
+  const emailKey = fbUser.email.toLowerCase();
+
+  // Kiểm tra local cache trước để đối chiếu nếu Firestore chậm
+  let localRole = null;
+  try {
+    const localAccs = JSON.parse(localStorage.getItem('astrolish_accounts_v1') || '[]');
+    const found = Array.isArray(localAccs)
+      ? localAccs.find((a) => a.email && a.email.toLowerCase() === emailKey)
+      : null;
+    if (found) {
+      localRole = found.role === 'admin' || found.registeredVia !== 'web' ? 'admin' : 'customer';
+    }
+  } catch (_) {}
+
+  try {
+    const snap = await Promise.race([
+      getDoc(doc(db, 'users', emailKey)),
+      new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 2500))
+    ]);
+
+    if (snap === '__TIMEOUT__') {
+      return localRole === 'admin';
+    }
+    if (snap && snap.exists()) {
+      const d = snap.data() || {};
+      return d.role === 'admin' || d.registeredVia !== 'web';
+    }
+    // Tài khoản tạo trực tiếp trên Firebase Console Auth (chưa có doc web trong users) -> Admin
+    return localRole !== 'customer';
+  } catch (_) {
+    return localRole === 'admin';
+  }
+}
+
+showAuthLoading(
+  $('adminGuardChecking'),
+  'ĐANG XÁC THỰC QUYỀN QUẢN TRỊ...',
+  'Hệ thống đang kiểm tra tài khoản của bạn...'
+);
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    blockNonAdminAccess(
+      'YÊU CẦU ĐĂNG NHẬP QUẢN TRỊ',
+      'Bạn chưa đăng nhập. Vui lòng quay về Trang chủ và đăng nhập bằng tài khoản Admin tại mục "Hồ sơ".'
+    );
+    return;
+  }
+
+  const isAdmin = await verifyIsAdminUser(user);
+  if (!isAdmin) {
+    // Tuyệt đối không ghi đè role khách hàng thành admin trong localStorage
+    blockNonAdminAccess(
+      'TÀI KHOẢN KHÔNG CÓ QUYỀN ADMIN',
+      `Tài khoản (${user.email}) là tài khoản Khách hàng, không được phép truy cập Trang Quản Trị.`
+    );
+    return;
+  }
+
+  clearInterval(denyRedirectTimer);
+  hideAuthLoading($('adminGuardChecking'));
+  try {
+    localStorage.setItem(
+      ACC_SESSION_KEY,
+      JSON.stringify({
+        uid: user.uid,
+        name: user.displayName || 'Quản Trị Viên',
+        email: (user.email || '').toLowerCase(),
+        role: 'admin'
+      })
+    );
+  } catch (_) {}
+
+  if ($('adminGuardChecking')) $('adminGuardChecking').style.display = 'none';
+  if ($('adminAccessDenied')) $('adminAccessDenied').style.display = 'none';
+  if ($('dashboardSection')) $('dashboardSection').style.display = 'block';
+  if ($('adminUserEmail')) $('adminUserEmail').textContent = user.email;
+  loadRegistrations();
+});
+
+// 2. Xử lý Đăng Xuất
+$('logoutBtn')?.addEventListener('click', async () => {
+  if (confirm('Bạn có chắc chắn muốn đăng xuất tài khoản Admin không?')) {
     try {
       localStorage.removeItem(ACC_SESSION_KEY);
     } catch (_) {}
-    $('authSection').style.display = 'block';
-    $('dashboardSection').style.display = 'none';
-  }
-});
-
-// 2. Xử lý Đăng Nhập
-$('loginForm')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const email = $('adminEmail').value.trim();
-  const password = $('adminPassword').value;
-  const errBox = $('authError');
-  const btn = $('loginBtn');
-  const authBox = $('authSection');
-
-  errBox.style.display = 'none';
-  btn.disabled = true;
-  btn.textContent = 'Đang xác thực...';
-  showAuthLoading(
-    authBox,
-    'ĐANG XÁC THỰC QUẢN TRỊ VIÊN...',
-    'Đang kết nối cổng quản trị The Astrolish...'
-  );
-
-  try {
-    await signInWithEmailAndPassword(auth, email, password);
-    showAuthLoading(
-      authBox,
-      'ĐĂNG NHẬP THÀNH CÔNG!',
-      'Đang mở Dashboard Quản Trị...'
-    );
-  } catch (err) {
-    hideAuthLoading(authBox);
-    errBox.style.display = 'block';
-    errBox.textContent = 'Đăng nhập thất bại: ' + (err.message || 'Sai email hoặc mật khẩu');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '✦ Đăng Nhập Dashboard';
-  }
-});
-
-// 3. Xử lý Đăng Xuất
-$('logoutBtn')?.addEventListener('click', async () => {
-  if (confirm('Bạn có chắc chắn muốn đăng xuất không?')) {
     await signOut(auth);
+    window.location.replace('/index.html');
   }
 });
 
@@ -300,11 +341,16 @@ async function loadRegistrations() {
   }
 
   // Render bảng Tài khoản & Hồ sơ khách hàng
+  const usersList = Array.from(usersMap.values());
+  const customerCount = usersList.filter((u) => u.role !== 'admin').length;
+  if ($('statTotalUsers')) {
+    $('statTotalUsers').textContent = customerCount;
+  }
+
   if (usersTbody) {
-    const usersList = Array.from(usersMap.values());
-    if (usersCountEl) usersCountEl.textContent = `${usersList.length} tài khoản`;
+    if (usersCountEl) usersCountEl.textContent = `${usersList.length} tài khoản (${customerCount} khách hàng)`;
     if (usersList.length === 0) {
-      usersTbody.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 28px; color: var(--admin-text-muted);">Chưa có tài khoản khách hàng nào đăng ký.</td></tr>`;
+      usersTbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 28px; color: var(--admin-text-muted);">Chưa có tài khoản khách hàng nào đăng ký.</td></tr>`;
     } else {
       const ordersArr = Array.from(mergedMap.values());
       usersTbody.innerHTML = usersList
@@ -330,6 +376,12 @@ async function loadRegistrations() {
                 )
                 .join('')
             : '<span style="color: var(--admin-text-muted);">0 đơn</span>';
+
+          const actionHTML =
+            !isAdm && charts.length > 0 && userOrders.length === 0
+              ? `<button type="button" class="admin-btn admin-btn--ghost admin-create-order-from-user" data-user-email="${u.email}" style="padding: 6px 10px; font-size: 11px;">+ Tạo đơn vào bảng</button>`
+              : '<span style="color: var(--admin-text-muted); font-size: 11px;">—</span>';
+
           return `
             <tr>
               <td>
@@ -341,10 +393,63 @@ async function loadRegistrations() {
               </td>
               <td>${chartsHTML}</td>
               <td>${ordersHTML}</td>
+              <td>${actionHTML}</td>
             </tr>
           `;
         })
         .join('');
+
+      // Nút tạo nhanh đơn hàng từ hồ sơ khách hàng đã có (nếu đơn cũ chưa kịp ghi vào registrations)
+      document.querySelectorAll('.admin-create-order-from-user').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const email = btn.getAttribute('data-user-email');
+          const u = usersMap.get(email);
+          if (!u || !Array.isArray(u.charts) || !u.charts[0]) return;
+          const c = u.charts[0];
+          const invoiceCode = `#AST-${Math.floor(100000 + Math.random() * 900000)}`;
+          const now = new Date();
+          const createdDateText = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const newOrder = {
+            invoiceCode,
+            fullName: c.name || u.name || 'Khách',
+            email: u.email,
+            phone: '',
+            birthDate: `${String(c.year || 1998).padStart(4, '0')}-${String(c.month || 1).padStart(2, '0')}-${String(c.day || 1).padStart(2, '0')}`,
+            birthTime: `${String(c.hour ?? 12).padStart(2, '0')}:${String(c.minute ?? 0).padStart(2, '0')}`,
+            birthPlace: c.placeName || 'TP. Hồ Chí Minh, Việt Nam',
+            coordSummary: '',
+            note: 'Đồng bộ từ hồ sơ khách hàng đã đăng ký',
+            addons: [],
+            grandTotal: 399000,
+            status: 'payment_reported',
+            paymentReportedByCustomer: true,
+            createdDateText,
+            createdAtMs: Date.now()
+          };
+          btn.disabled = true;
+          btn.textContent = 'Đang tạo...';
+          try {
+            const docRef = await addDoc(collection(db, 'registrations'), {
+              ...newOrder,
+              createdAt: serverTimestamp()
+            });
+            const prevOrders = Array.isArray(u.orders) ? u.orders : [];
+            await setDoc(
+              doc(db, 'users', u.email),
+              { orders: [{ ...newOrder, docId: docRef.id }, ...prevOrders] },
+              { merge: true }
+            );
+            const curLocal = loadLocalRegistrations();
+            curLocal.unshift({ ...newOrder, docId: docRef.id, syncedToFirestore: true });
+            saveLocalRegistrations(curLocal);
+            loadRegistrations();
+          } catch (err) {
+            alert('Không thể tạo đơn: ' + err.message);
+            btn.disabled = false;
+            btn.textContent = '+ Tạo đơn vào bảng';
+          }
+        });
+      });
     }
   }
 

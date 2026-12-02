@@ -355,23 +355,26 @@
     <a href="/index.html">← QUAY VỀ TRANG CHỦ</a>
   </div>
 
-  <!-- Màn hình Đăng Nhập -->
-  <div id="authSection" class="admin-auth-box">
-    <div class="admin-auth-kicker">✦ QUẢN TRỊ HỆ THỐNG ✦</div>
-    <h1>THE ASTROLISH ADMIN</h1>
-    <p class="admin-auth-sub">Đăng nhập để quản lý đơn đăng ký giải mã bản đồ sao</p>
-    <div id="authError" style="color: var(--admin-red); background: var(--admin-red-soft); padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; display: none;"></div>
-    <form id="loginForm">
-      <div class="admin-field">
-        <label for="adminEmail">Email Quản Trị</label>
-        <input type="email" id="adminEmail" required placeholder="admin@theastrolish.com">
-      </div>
-      <div class="admin-field">
-        <label for="adminPassword">Mật Khẩu</label>
-        <input type="password" id="adminPassword" required placeholder="••••••••">
-      </div>
-      <button type="submit" class="admin-btn" id="loginBtn">✦ Đăng Nhập Dashboard</button>
-    </form>
+  <!-- Màn hình Kiểm Tra Quyền Truy Cập (Hiển thị mặc định trước khi xác minh Admin) -->
+  <div id="adminGuardChecking" class="admin-auth-box" style="text-align: center; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+    <div class="admin-auth-kicker">✦ KIỂM TRA PHÂN QUYỀN ✦</div>
+    <h1 style="font-size: 22px; margin-bottom: 8px;">ĐANG XÁC THỰC QUẢN TRỊ VIÊN</h1>
+    <p class="admin-auth-sub" style="margin-bottom: 0;">Hệ thống đang kiểm tra phiên đăng nhập và quyền quản trị của bạn...</p>
+  </div>
+
+  <!-- Màn hình Chặn Truy Cập (Khi chưa đăng nhập hoặc đăng nhập tài khoản không phải Admin) -->
+  <div id="adminAccessDenied" class="admin-auth-box" style="display: none; text-align: center; border-color: rgba(185, 28, 28, 0.35);">
+    <div class="admin-auth-kicker" style="color: var(--admin-red);">✦ 403 · TRUY CẬP BỊ TỪ CHỐI ✦</div>
+    <h1 id="adminDeniedTitle" style="font-size: 22px; margin-bottom: 10px; color: var(--admin-red);">KHÔNG CÓ QUYỀN TRUY CẬP</h1>
+    <p id="adminDeniedDesc" class="admin-auth-sub" style="color: var(--admin-text-dim); line-height: 1.6; margin-bottom: 20px;">
+      Trang Quản Trị chỉ dành riêng cho tài khoản Admin đã đăng nhập từ hệ thống The Astrolish.
+    </p>
+    <p id="adminDeniedCountdown" style="font-family: var(--f-mono); font-size: 11.5px; color: var(--admin-text-muted); margin: 0 0 18px;">
+      Tự động chuyển về Trang chủ sau 3 giây...
+    </p>
+    <a href="/index.html" class="admin-btn" style="display: inline-block; text-decoration: none; box-sizing: border-box;">
+      ← QUAY VỀ TRANG CHỦ NGAY
+    </a>
   </div>
 
   <!-- Màn hình Quản Trị Dashboard -->
@@ -403,6 +406,10 @@
       <div class="stat-card">
         <span>ĐÃ HOÀN THÀNH</span>
         <strong id="statCompletedOrders" style="color: var(--admin-green);">0</strong>
+      </div>
+      <div class="stat-card">
+        <span>TÀI KHOẢN KHÁCH HÀNG</span>
+        <strong id="statTotalUsers" style="color: var(--admin-text);">0</strong>
       </div>
       <div class="stat-card">
         <span>DOANH SỐ TỔNG (TẠM TÍNH)</span>
@@ -448,11 +455,12 @@
             <th>Vai Trò</th>
             <th>Hồ Sơ Bản Đồ Sao Đã Lưu</th>
             <th>Đơn Đã Đặt</th>
+            <th>Thao Tác</th>
           </tr>
         </thead>
         <tbody id="usersTbody">
           <tr>
-            <td colspan="4" style="text-align: center; padding: 32px; color: var(--admin-text-muted);">Đang tải danh sách tài khoản...</td>
+            <td colspan="5" style="text-align: center; padding: 32px; color: var(--admin-text-muted);">Đang tải danh sách tài khoản...</td>
           </tr>
         </tbody>
       </table>
