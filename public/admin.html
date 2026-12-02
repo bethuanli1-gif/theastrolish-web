@@ -192,6 +192,22 @@
       border-color: var(--admin-accent);
       color: var(--admin-accent);
     }
+    .admin-btn--gold {
+      width: auto;
+      padding: 9px 16px;
+      background: var(--admin-gold-soft);
+      color: var(--admin-gold);
+      border: 1px solid var(--admin-border-gold);
+    }
+    .admin-btn--gold:hover {
+      background: var(--admin-gold);
+      border-color: var(--admin-gold);
+      color: #FFFFFF;
+    }
+    .admin-btn--gold:disabled {
+      opacity: 0.6;
+      pointer-events: none;
+    }
     .admin-btn--danger {
       width: auto;
       padding: 9px 16px;
@@ -372,9 +388,14 @@
     <p id="adminDeniedCountdown" style="font-family: var(--f-mono); font-size: 11.5px; color: var(--admin-text-muted); margin: 0 0 18px;">
       Tự động chuyển về Trang chủ sau 3 giây...
     </p>
-    <a href="/index.html" class="admin-btn" style="display: inline-block; text-decoration: none; box-sizing: border-box;">
-      ← QUAY VỀ TRANG CHỦ NGAY
-    </a>
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+      <button id="adminRetryCheckBtn" type="button" class="admin-btn admin-btn--ghost" style="display: none; width: 100%;">
+        ⟳ THỬ KIỂM TRA LẠI QUYỀN TRUY CẬP
+      </button>
+      <a href="/index.html" class="admin-btn" style="display: inline-block; text-decoration: none; box-sizing: border-box;">
+        ← QUAY VỀ TRANG CHỦ NGAY
+      </a>
+    </div>
   </div>
 
   <!-- Màn hình Quản Trị Dashboard -->
@@ -387,11 +408,15 @@
           · <span style="color: var(--admin-gold); font-weight: 600;">Lập lá số không giới hạn</span>
         </div>
       </div>
-      <div class="admin-header-actions">
+      <div class="admin-header-actions" style="flex-wrap: wrap;">
+        <button id="pushLocalBtn" class="admin-btn admin-btn--gold" title="Đồng bộ các đơn hàng và hồ sơ khách hàng đang lưu trong trình duyệt này lên Firestore">⬆ Đẩy dữ liệu local lên Firestore</button>
         <button id="refreshBtn" class="admin-btn admin-btn--ghost">Làm Mới ⟳</button>
         <button id="logoutBtn" class="admin-btn admin-btn--danger">Đăng Xuất</button>
       </div>
     </div>
+
+    <!-- Thanh trạng thái đẩy dữ liệu local lên Firestore -->
+    <div id="adminMigrationBanner" style="display: none; margin-bottom: 20px; padding: 14px 18px; border-radius: 10px; font-size: 13px; line-height: 1.55; border: 1px solid var(--admin-border-accent); background: var(--admin-accent-soft); color: var(--admin-text);"></div>
 
     <!-- Thống kê nhanh -->
     <div class="admin-stats">

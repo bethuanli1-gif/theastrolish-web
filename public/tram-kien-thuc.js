@@ -47,7 +47,7 @@
       ],
       tags: '#ElementModality · #4NguyenTo · #CanBangNangLuong',
       ctaText: '✦ KIỂM TRA CÂN BẰNG NGUYÊN TỐ CỦA BẠN',
-      ctaHref: '/ban-do-sao.html'
+      ctaHref: '/?tra-cuu=1'
     },
 
     'nha-10-midheaven': {
@@ -79,7 +79,7 @@
       ],
       tags: '#CareerMC · #House10 · #Midheaven',
       ctaText: '✦ TRA CỨU ĐỈNH NHÀ 10 (MC) TRÊN LÁ SỐ',
-      ctaHref: '/ban-do-sao.html'
+      ctaHref: '/?tra-cuu=1'
     },
 
     'tam-hop-va-vuong-goc': {
@@ -111,7 +111,7 @@
       ],
       tags: '#Aspects · #TrineSquare · #GocHopChiemTinh',
       ctaText: '✦ XEM CÁC GÓC HỢP CHÍNH CỦA BẠN',
-      ctaHref: '/ban-do-sao.html'
+      ctaHref: '/?tra-cuu=1'
     },
 
     'he-nha-placidus-gio-sinh': {
@@ -143,7 +143,7 @@
       ],
       tags: '#Placidus · #TropicalZodiac · #SwissEphemeris',
       ctaText: '✦ LẬP LÁ SỐ PLACIDUS THEO GIỜ SINH',
-      ctaHref: '/ban-do-sao.html'
+      ctaHref: '/?tra-cuu=1'
     },
 
     'bo-cap-kha-nang-tai-sinh': {
@@ -175,7 +175,7 @@
       ],
       tags: '#Scorpio · #Pluto · #Transformation',
       ctaText: '✦ TÌM VỊ TRÍ BỌ CẠP & PLUTO TRONG LÁ SỐ',
-      ctaHref: '/ban-do-sao.html'
+      ctaHref: '/?tra-cuu=1'
     },
 
     'nghich-hanh-retrograde-la-gi': {
@@ -519,7 +519,7 @@
 
       if (tagsEl) tagsEl.textContent = data.tags || '';
       if (actionLink) {
-        actionLink.href = data.ctaHref || '/ban-do-sao.html';
+        actionLink.href = data.ctaHref || '/?tra-cuu=1';
         actionLink.innerHTML = `<span>${data.ctaText || '✦ ĐỐI CHIẾU LÁ SỐ CỦA BẠN'}</span>`;
       }
 

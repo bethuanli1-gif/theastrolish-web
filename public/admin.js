@@ -14,7 +14,8 @@ import {
   deleteDoc,
   serverTimestamp,
   showAuthLoading,
-  hideAuthLoading
+  hideAuthLoading,
+  notifySyncError
 } from './firebase-config.js';
 
 const LOCAL_REGISTRATIONS_KEY = 'astrolish_registrations_v1';
@@ -102,20 +103,32 @@ function getOrderTimestampMs(data) {
 const ACC_SESSION_KEY = 'astrolish_active_user_v1';
 let denyRedirectTimer = null;
 
-function blockNonAdminAccess(title, description) {
+function blockNonAdminAccess(title, description, { autoRedirect = true, kickerText = '✦ 403 · TRUY CẬP BỊ TỪ CHỐI ✦' } = {}) {
   hideAuthLoading($('adminGuardChecking'));
   if ($('adminGuardChecking')) $('adminGuardChecking').style.display = 'none';
   if ($('dashboardSection')) $('dashboardSection').style.display = 'none';
   if ($('adminAccessDenied')) {
     $('adminAccessDenied').style.display = 'block';
+    const kickerEl = $('adminAccessDenied').querySelector('.admin-auth-kicker');
+    if (kickerEl) kickerEl.textContent = kickerText;
     if ($('adminDeniedTitle')) $('adminDeniedTitle').textContent = title;
     if ($('adminDeniedDesc')) $('adminDeniedDesc').textContent = description;
   }
 
-  let sec = 3;
-  const cdEl = $('adminDeniedCountdown');
-  if (cdEl) cdEl.textContent = `Tự động chuyển về Trang chủ sau ${sec} giây...`;
+  const retryBtn = $('adminRetryCheckBtn');
+  if (retryBtn) {
+    retryBtn.style.display = autoRedirect ? 'none' : 'block';
+  }
+
   clearInterval(denyRedirectTimer);
+  const cdEl = $('adminDeniedCountdown');
+  if (!autoRedirect) {
+    if (cdEl) cdEl.textContent = 'Trang không tự chuyển hướng để bạn có thể đọc rõ nguyên nhân và thử lại.';
+    return;
+  }
+
+  let sec = 3;
+  if (cdEl) cdEl.textContent = `Tự động chuyển về Trang chủ sau ${sec} giây...`;
   denyRedirectTimer = setInterval(() => {
     sec--;
     if (sec <= 0) {
@@ -127,57 +140,65 @@ function blockNonAdminAccess(title, description) {
   }, 1000);
 }
 
+async function fetchAdminDocWithRetry(emailKey, maxAttempts = 2) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const snap = await Promise.race([
+        getDoc(doc(db, 'users', emailKey)),
+        new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 6000))
+      ]);
+      if (snap && snap !== '__TIMEOUT__') {
+        return { snap, error: null, timedOut: false };
+      }
+      lastError = new Error('Firestore phản hồi quá chậm (timeout)');
+    } catch (err) {
+      lastError = err;
+      if (err?.code === 'permission-denied') {
+        return { snap: null, error: err, timedOut: false };
+      }
+    }
+  }
+  return { snap: null, error: lastError, timedOut: !lastError?.code };
+}
+
 async function verifyIsAdminUser(fbUser) {
-  if (!fbUser || !fbUser.email) return false;
+  if (!fbUser || !fbUser.email) {
+    return { ok: false, reason: 'no_user' };
+  }
   const emailKey = fbUser.email.toLowerCase();
 
-  let localAcc = null;
-  try {
-    const localAccs = JSON.parse(localStorage.getItem('astrolish_accounts_v1') || '[]');
-    localAcc = Array.isArray(localAccs)
-      ? localAccs.find((a) => a.email && a.email.toLowerCase() === emailKey)
-      : null;
-  } catch (_) {}
-
-  try {
-    // BẮT BUỘC xác minh trực tiếp với Firestore (Fail-Closed: timeout hoặc lỗi mạng đều từ chối truy cập)
-    const snap = await Promise.race([
-      getDoc(doc(db, 'users', emailKey)),
-      new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 6000))
-    ]);
-
-    if (!snap || snap === '__TIMEOUT__') {
-      return false;
+  const { snap, error, timedOut } = await fetchAdminDocWithRetry(emailKey, 2);
+  if (error) {
+    console.error('[Admin Guard] Lỗi đọc hồ sơ quyền admin từ Firestore:', error);
+    if (error.code === 'permission-denied') {
+      return { ok: false, reason: 'permission_denied', error };
     }
-
-    if (snap.exists()) {
-      const d = snap.data() || {};
-      const isAdm = d.role === 'admin' || d.registeredVia === 'firebase-console';
-      if (!isAdm) {
-        // Đảm bảo giữ nguyên quyền customer trong phiên trình duyệt
-        try {
-          localStorage.setItem(
-            ACC_SESSION_KEY,
-            JSON.stringify({
-              uid: fbUser.uid,
-              name: d.name || fbUser.displayName || emailKey.split('@')[0],
-              email: emailKey,
-              role: 'customer'
-            })
-          );
-        } catch (_) {}
-      }
-      return isAdm;
-    }
-
-    // Nếu document chưa có trên Firestore: chỉ cho phép khi KHÔNG phải tài khoản đăng ký qua web
-    if (localAcc && (localAcc.role === 'customer' || localAcc.registeredVia === 'web')) {
-      return false;
-    }
-    return true;
-  } catch (_) {
-    return false;
+    return { ok: false, reason: timedOut ? 'timeout' : 'network_error', error };
   }
+
+  if (!snap || !snap.exists()) {
+    return { ok: false, reason: 'missing_profile' };
+  }
+
+  const d = snap.data() || {};
+  const isAdm = d.role === 'admin';
+  if (!isAdm) {
+    try {
+      localStorage.setItem(
+        ACC_SESSION_KEY,
+        JSON.stringify({
+          uid: fbUser.uid,
+          name: d.name || fbUser.displayName || emailKey.split('@')[0],
+          email: emailKey,
+          role: 'customer'
+        })
+      );
+    } catch (_) {}
+    return { ok: false, reason: 'not_admin', actualRole: d.role || 'customer' };
+  }
+
+  return { ok: true, profile: d };
 }
 
 showAuthLoading(
@@ -186,22 +207,48 @@ showAuthLoading(
   'Hệ thống đang kiểm tra tài khoản của bạn...'
 );
 
+$('adminRetryCheckBtn')?.addEventListener('click', () => {
+  window.location.reload();
+});
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
     blockNonAdminAccess(
       'YÊU CẦU ĐĂNG NHẬP QUẢN TRỊ',
-      'Bạn chưa đăng nhập. Vui lòng quay về Trang chủ và đăng nhập bằng tài khoản Admin tại mục "Hồ sơ".'
+      'Bạn chưa đăng nhập. Vui lòng quay về Trang chủ và đăng nhập bằng tài khoản Admin tại mục "Hồ sơ".',
+      { autoRedirect: true }
     );
     return;
   }
 
-  const isAdmin = await verifyIsAdminUser(user);
-  if (!isAdmin) {
-    // Tuyệt đối không ghi đè role khách hàng thành admin trong localStorage
-    blockNonAdminAccess(
-      'TÀI KHOẢN KHÔNG CÓ QUYỀN ADMIN',
-      `Tài khoản (${user.email}) là tài khoản Khách hàng, không được phép truy cập Trang Quản Trị.`
-    );
+  const result = await verifyIsAdminUser(user);
+  if (!result.ok) {
+    const emailKey = (user.email || '').toLowerCase();
+    if (result.reason === 'permission_denied') {
+      blockNonAdminAccess(
+        'FIRESTORE CHẶN QUYỀN TRUY CẬP',
+        `Không thể đọc hồ sơ quản trị của (${user.email}) vì Firestore Rules đang từ chối truy cập (permission-denied). Hãy dán nội dung file firestore.rules mới vào Firebase Console → Firestore → Rules rồi bấm Publish.`,
+        { autoRedirect: false, kickerText: '✦ LỖI CẤU HÌNH FIRESTORE RULES ✦' }
+      );
+    } else if (result.reason === 'timeout' || result.reason === 'network_error') {
+      blockNonAdminAccess(
+        'KHÔNG KẾT NỐI ĐƯỢC FIRESTORE',
+        `Không thể kết nối tới máy chủ Firestore để xác minh quyền cho (${user.email}) (${result.error?.code || result.error?.message || 'mạng chậm'}). Vui lòng kiểm tra đường truyền và bấm thử lại.`,
+        { autoRedirect: false, kickerText: '✦ LỖI KẾT NỐI FIRESTORE ✦' }
+      );
+    } else if (result.reason === 'missing_profile') {
+      blockNonAdminAccess(
+        'CHƯA CÓ HỒ SƠ ADMIN TRÊN FIRESTORE',
+        `Tài khoản (${user.email}) đã đăng nhập thành công, nhưng trên Firestore chưa có document users/${emailKey} với trường role = "admin". Hãy tạo document này trong Firebase Console → Firestore → Data rồi bấm thử lại.`,
+        { autoRedirect: false, kickerText: '✦ THIẾU HỒ SƠ QUẢN TRỊ ✦' }
+      );
+    } else {
+      blockNonAdminAccess(
+        'TÀI KHOẢN KHÔNG CÓ QUYỀN ADMIN',
+        `Tài khoản (${user.email}) là tài khoản Khách hàng (role: ${result.actualRole || 'customer'}), không được phép truy cập Trang Quản Trị.`,
+        { autoRedirect: true }
+      );
+    }
     return;
   }
 
@@ -212,7 +259,7 @@ onAuthStateChanged(auth, async (user) => {
       ACC_SESSION_KEY,
       JSON.stringify({
         uid: user.uid,
-        name: user.displayName || 'Quản Trị Viên',
+        name: result.profile?.name || user.displayName || 'Quản Trị Viên',
         email: (user.email || '').toLowerCase(),
         role: 'admin'
       })
@@ -236,6 +283,228 @@ $('logoutBtn')?.addEventListener('click', async () => {
     window.location.replace('/index.html');
   }
 });
+
+// 3. Nút Đẩy dữ liệu local (đơn hàng & hồ sơ khách hàng trong trình duyệt) lên Firestore
+function isValidEmailStr(str) {
+  return typeof str === 'string' && /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(str.trim());
+}
+
+function buildCleanRegistrationDoc(item, fallbackKey = '') {
+  const emailVal = isValidEmailStr(item.email)
+    ? item.email.trim().toLowerCase()
+    : (auth.currentUser?.email || 'khach@theastrolish.com').toLowerCase();
+  const validStatuses = ['pending', 'payment_reported', 'contacted', 'completed', 'cancelled'];
+  const safeStatus = validStatuses.includes(item.status) ? item.status : 'pending';
+  return {
+    invoiceCode: String(item.invoiceCode || fallbackKey || `#AST-${Date.now()}`).slice(0, 40),
+    fullName: String(item.fullName || 'Khách').slice(0, 150),
+    email: emailVal,
+    phone: String(item.phone || '').slice(0, 40),
+    birthDate: String(item.birthDate || '').slice(0, 30),
+    birthTime: String(item.birthTime || '').slice(0, 20),
+    birthPlace: String(item.birthPlace || '').slice(0, 200),
+    coordSummary: String(item.coordSummary || '').slice(0, 150),
+    note: String(item.note || '').slice(0, 2000),
+    addons: Array.isArray(item.addons) ? item.addons.slice(0, 20) : [],
+    grandTotal: Math.max(0, Number(item.grandTotal || 399000)),
+    status: safeStatus,
+    paymentReportedByCustomer: !!item.paymentReportedByCustomer,
+    createdDateText: String(item.createdDateText || '').slice(0, 40),
+    createdAtMs: Number(item.createdAtMs || Date.now()),
+    ownerUid: String(item.ownerUid || '').slice(0, 128),
+    ownerEmail: String(item.ownerEmail || emailVal).toLowerCase().slice(0, 254),
+    createdAt: serverTimestamp()
+  };
+}
+
+function showMigrationBanner(html, isError = false) {
+  const banner = $('adminMigrationBanner');
+  if (!banner) return;
+  banner.style.display = 'block';
+  banner.style.borderColor = isError ? 'rgba(185, 28, 28, 0.35)' : 'rgba(15, 118, 110, 0.35)';
+  banner.style.background = isError ? 'var(--admin-red-soft)' : 'var(--admin-green-soft)';
+  banner.style.color = isError ? 'var(--admin-red)' : 'var(--admin-green)';
+  banner.innerHTML = html;
+}
+
+async function pushLocalDataToFirestore() {
+  const btn = $('pushLocalBtn');
+  const origLabel = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang đẩy dữ liệu lên Firestore...';
+  }
+
+  let ordersPushed = 0;
+  let ordersSkipped = 0;
+  let usersPushed = 0;
+  let usersSkipped = 0;
+  const errors = [];
+
+  try {
+    const [remoteRegSnap, remoteUsersSnap] = await Promise.all([
+      getDocs(collection(db, 'registrations')),
+      getDocs(collection(db, 'users'))
+    ]);
+
+    const remoteOrderCodes = new Set();
+    remoteRegSnap.forEach((d) => {
+      const code = d.data()?.invoiceCode || d.id;
+      if (code) remoteOrderCodes.add(code);
+    });
+
+    const remoteUsersMap = new Map();
+    remoteUsersSnap.forEach((d) => {
+      remoteUsersMap.set(d.id.toLowerCase(), d.data() || {});
+    });
+
+    // 1) Đẩy toàn bộ đơn hàng đang nằm ở localStorage chưa có trên Firestore
+    const localOrders = loadLocalRegistrations();
+    const updatedLocalOrders = [...localOrders];
+    for (let i = 0; i < updatedLocalOrders.length; i++) {
+      const ord = updatedLocalOrders[i];
+      const code = ord?.invoiceCode || ord?.docId;
+      if (!code || remoteOrderCodes.has(code)) {
+        ordersSkipped++;
+        continue;
+      }
+      try {
+        const cleanDoc = buildCleanRegistrationDoc(ord, code);
+        const docRef = await addDoc(collection(db, 'registrations'), cleanDoc);
+        updatedLocalOrders[i] = { ...ord, docId: docRef.id, syncedToFirestore: true };
+        remoteOrderCodes.add(code);
+        ordersPushed++;
+      } catch (err) {
+        errors.push(`Đơn ${code}: ${err?.code || err?.message}`);
+      }
+    }
+    saveLocalRegistrations(updatedLocalOrders);
+
+    // 2) Đẩy toàn bộ tài khoản khách hàng & lá số trong localStorage lên Firestore (không ghi đè role)
+    let localUsers = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem('astrolish_accounts_v1') || '[]');
+      if (Array.isArray(raw)) localUsers = raw;
+    } catch (_) {}
+
+    for (const u of localUsers) {
+      const emailKey = (u?.email || '').trim().toLowerCase();
+      if (!isValidEmailStr(emailKey)) {
+        usersSkipped++;
+        continue;
+      }
+
+      const existingRemote = remoteUsersMap.get(emailKey);
+      const localCharts = Array.isArray(u.charts) ? u.charts : [];
+      const localUserOrders = Array.isArray(u.orders) ? u.orders : [];
+
+      if (existingRemote) {
+        const isTargetAdmin = existingRemote.role === 'admin';
+        const remoteCharts = Array.isArray(existingRemote.charts) ? existingRemote.charts : [];
+        const remoteOrders = Array.isArray(existingRemote.orders) ? existingRemote.orders : [];
+        const mergedCharts = [...remoteCharts];
+        for (const lc of localCharts) {
+          const dup = mergedCharts.some(
+            (rc) =>
+              Number(rc.day) === Number(lc.day) &&
+              Number(rc.month) === Number(lc.month) &&
+              Number(rc.year) === Number(lc.year) &&
+              Number(rc.hour) === Number(lc.hour) &&
+              Number(rc.minute) === Number(lc.minute)
+          );
+          if (!dup) mergedCharts.push(lc);
+        }
+        const mergedOrders = [...remoteOrders];
+        for (const lo of localUserOrders) {
+          if (lo?.invoiceCode && !mergedOrders.some((ro) => ro?.invoiceCode === lo.invoiceCode)) {
+            mergedOrders.push(lo);
+          }
+        }
+
+        const hasNewData =
+          mergedCharts.length !== remoteCharts.length ||
+          mergedOrders.length !== remoteOrders.length ||
+          !existingRemote.email;
+        if (!hasNewData) {
+          usersSkipped++;
+          continue;
+        }
+
+        try {
+          await setDoc(
+            doc(db, 'users', emailKey),
+            {
+              name: existingRemote.name || u.name || (isTargetAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+              email: emailKey,
+              charts: isTargetAdmin ? mergedCharts.slice(0, 50) : mergedCharts.slice(0, 3),
+              orders: mergedOrders.slice(0, 50),
+              updatedAt: serverTimestamp()
+            },
+            { merge: true }
+          );
+          usersPushed++;
+        } catch (err) {
+          errors.push(`Tài khoản ${emailKey}: ${err?.code || err?.message}`);
+        }
+      } else if (u.role !== 'admin') {
+        try {
+          await setDoc(
+            doc(db, 'users', emailKey),
+            {
+              uid: String(u.uid || '').slice(0, 128),
+              name: String(u.name || 'Khách Lữ Hành').slice(0, 120),
+              email: emailKey,
+              role: 'customer',
+              registeredVia: 'web',
+              charts: localCharts.slice(0, 3),
+              orders: localUserOrders.slice(0, 50),
+              createdAt: u.createdAt || new Date().toISOString(),
+              updatedAt: serverTimestamp()
+            },
+            { merge: true }
+          );
+          usersPushed++;
+        } catch (err) {
+          errors.push(`Tài khoản mới ${emailKey}: ${err?.code || err?.message}`);
+        }
+      } else {
+        usersSkipped++;
+      }
+    }
+
+    if (errors.length > 0) {
+      showMigrationBanner(
+        `<strong>⚠ Đẩy dữ liệu hoàn tất một phần:</strong> đã tải lên <b>${ordersPushed}</b> đơn hàng và <b>${usersPushed}</b> hồ sơ tài khoản (bỏ qua ${ordersSkipped} đơn, ${usersSkipped} tài khoản đã tồn tại).<br><small>Lỗi (${errors.length}): ${errors.slice(0, 3).join(' · ')}</small>`,
+        true
+      );
+    } else if (ordersPushed === 0 && usersPushed === 0) {
+      showMigrationBanner(
+        `<strong>✓ Dữ liệu local đã khớp hoàn toàn với Firestore:</strong> không có đơn hàng hay hồ sơ tài khoản nào còn sót ở trình duyệt này (${ordersSkipped} đơn, ${usersSkipped} tài khoản đã có trên Firestore).`,
+        false
+      );
+    } else {
+      showMigrationBanner(
+        `<strong>✓ Đẩy dữ liệu local lên Firestore thành công!</strong> Đã đồng bộ <b>${ordersPushed}</b> đơn đăng ký và <b>${usersPushed}</b> hồ sơ tài khoản lên Cloud Firestore (bỏ qua ${ordersSkipped} đơn, ${usersSkipped} tài khoản đã có sẵn).`,
+        false
+      );
+    }
+
+    await loadRegistrations();
+  } catch (err) {
+    notifySyncError('đẩy dữ liệu local lên Firestore', err);
+    showMigrationBanner(
+      `<strong>✕ Không thể đẩy dữ liệu lên Firestore:</strong> ${err?.code || err?.message || 'Lỗi không xác định'}. Hãy kiểm tra Firestore Rules đã Publish chưa.`,
+      true
+    );
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origLabel;
+    }
+  }
+}
+
+$('pushLocalBtn')?.addEventListener('click', pushLocalDataToFirestore);
 
 // 4. Nút Làm Mới
 $('refreshBtn')?.addEventListener('click', () => {
@@ -324,26 +593,14 @@ async function loadRegistrations() {
     for (const [key, item] of mergedMap.entries()) {
       if (key && !remoteCodes.has(key)) {
         try {
-          const docRef = await addDoc(collection(db, 'registrations'), {
-            invoiceCode: item.invoiceCode || key,
-            fullName: item.fullName || 'Khách',
-            email: item.email || '',
-            phone: item.phone || '',
-            birthDate: item.birthDate || '',
-            birthTime: item.birthTime || '',
-            birthPlace: item.birthPlace || '',
-            coordSummary: item.coordSummary || '',
-            note: item.note || '',
-            addons: Array.isArray(item.addons) ? item.addons : [],
-            grandTotal: Number(item.grandTotal || 399000),
-            status: item.status || 'pending',
-            paymentReportedByCustomer: !!item.paymentReportedByCustomer,
-            createdDateText: item.createdDateText || '',
-            createdAtMs: item.createdAtMs || Date.now(),
-            createdAt: serverTimestamp()
-          });
+          const docRef = await addDoc(
+            collection(db, 'registrations'),
+            buildCleanRegistrationDoc(item, key)
+          );
           mergedMap.set(key, { ...item, docId: docRef.id, syncedToFirestore: true, _isLocalOnly: false });
-        } catch (_) {}
+        } catch (syncErr) {
+          console.warn('[Admin] Chưa đẩy được đơn local lên Firestore:', key, syncErr);
+        }
       }
     }
     saveLocalRegistrations(Array.from(mergedMap.values()));
@@ -446,16 +703,42 @@ async function loadRegistrations() {
           btn.disabled = true;
           btn.textContent = 'Đang tạo...';
           try {
-            const docRef = await addDoc(collection(db, 'registrations'), {
-              ...newOrder,
-              createdAt: serverTimestamp()
-            });
-            const prevOrders = Array.isArray(u.orders) ? u.orders : [];
-            await setDoc(
-              doc(db, 'users', u.email),
-              { orders: [{ ...newOrder, docId: docRef.id }, ...prevOrders] },
-              { merge: true }
+            const docRef = await addDoc(
+              collection(db, 'registrations'),
+              buildCleanRegistrationDoc(newOrder, invoiceCode)
             );
+            const prevOrders = Array.isArray(u.orders) ? u.orders : [];
+            const targetEmail = u.email.toLowerCase();
+            const targetUserRef = doc(db, 'users', targetEmail);
+            const targetSnap = await getDoc(targetUserRef);
+            const mergedOrders = [{ ...newOrder, docId: docRef.id }, ...prevOrders].slice(0, 50);
+            if (targetSnap.exists()) {
+              await setDoc(
+                targetUserRef,
+                {
+                  email: targetEmail,
+                  orders: mergedOrders,
+                  updatedAt: serverTimestamp()
+                },
+                { merge: true }
+              );
+            } else {
+              await setDoc(
+                targetUserRef,
+                {
+                  uid: String(u.uid || '').slice(0, 128),
+                  name: String(u.name || 'Khách Lữ Hành').slice(0, 120),
+                  email: targetEmail,
+                  role: 'customer',
+                  registeredVia: 'web',
+                  charts: Array.isArray(u.charts) ? u.charts.slice(0, 3) : [],
+                  orders: mergedOrders,
+                  createdAt: u.createdAt || new Date().toISOString(),
+                  updatedAt: serverTimestamp()
+                },
+                { merge: true }
+              );
+            }
             const curLocal = loadLocalRegistrations();
             curLocal.unshift({ ...newOrder, docId: docRef.id, syncedToFirestore: true });
             saveLocalRegistrations(curLocal);

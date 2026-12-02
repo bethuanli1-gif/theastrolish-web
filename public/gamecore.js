@@ -497,30 +497,57 @@
     });
   }
 
-  // Đồng bộ tài khoản & danh sách bản đồ sao (tối đa 3 lá số / email) lên Firebase Cloud Firestore (project: theastrolish-acc)
-  async function syncAccountToFirebase(accObj) {
+  // Đồng bộ tài khoản & danh sách bản đồ sao lên Cloud Firestore (KHÔNG BAO GIỜ ghi đè role/registeredVia trên hồ sơ đã tồn tại)
+  async function syncAccountToFirebase(accObj, { isNewCustomer = false } = {}) {
     if (!accObj || !accObj.email) return false;
     const fb = await waitForFirebase();
     if (!fb || !fb.db) return false;
     try {
       const emailKey = accObj.email.toLowerCase();
+      const userRef = fb.doc(fb.db, 'users', emailKey);
       const isAdmin = accObj.role === 'admin';
       const chartsList = Array.isArray(accObj.charts) ? accObj.charts : [];
-      await fb.setDoc(
-        fb.doc(fb.db, 'users', emailKey),
-        {
-          uid: accObj.uid || '',
-          name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
-          email: emailKey,
-          role: accObj.role || 'customer',
-          registeredVia: accObj.registeredVia || (isAdmin ? 'firebase-console' : 'web'),
-          charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
-          updatedAt: fb.serverTimestamp()
-        },
-        { merge: true }
-      );
+      const basePayload = {
+        uid: accObj.uid || fb.auth?.currentUser?.uid || '',
+        name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+        email: emailKey,
+        charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
+        updatedAt: fb.serverTimestamp()
+      };
+
+      let docExists = false;
+      if (!isNewCustomer && fb.getDoc) {
+        try {
+          const existingSnap = await fb.getDoc(userRef);
+          docExists = existingSnap.exists();
+        } catch (readErr) {
+          fb.notifySyncError?.('đọc hồ sơ trước khi lưu', readErr);
+          return false;
+        }
+      }
+
+      if (docExists) {
+        // Hồ sơ đã có sẵn -> chỉ cập nhật thông tin & danh sách lá số, giữ nguyên tuyệt đối role/registeredVia
+        await fb.setDoc(userRef, basePayload, { merge: true });
+      } else if (isNewCustomer || !isAdmin) {
+        // Tạo mới hồ sơ khách hàng (tuyệt đối không tự ghi role: 'admin' từ trình duyệt)
+        await fb.setDoc(
+          userRef,
+          {
+            ...basePayload,
+            role: 'customer',
+            registeredVia: 'web',
+            createdAt: accObj.createdAt || new Date().toISOString()
+          },
+          { merge: true }
+        );
+      } else {
+        // Tài khoản đang mang cờ admin ở local nhưng chưa có hồ sơ trên Firestore -> không tự tạo từ client
+        return false;
+      }
       return true;
-    } catch (_) {
+    } catch (err) {
+      fb.notifySyncError?.('lưu hồ sơ tài khoản', err);
       return false;
     }
   }
@@ -537,9 +564,9 @@
       });
       snap.forEach((docSnap) => {
         const d = docSnap.data();
-        if (d && d.email) {
-          const emailKey = d.email.toLowerCase();
-          const isConsoleAdmin = d.role === 'admin' || d.registeredVia === 'firebase-console';
+        if (d && (d.email || docSnap.id)) {
+          const emailKey = (d.email || docSnap.id).toLowerCase();
+          const isConsoleAdmin = d.role === 'admin';
           mapByEmail.set(emailKey, {
             uid: d.uid || '',
             name: d.name || (isConsoleAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
@@ -553,14 +580,16 @@
       });
       const merged = Array.from(mapByEmail.values());
       saveAccounts(merged);
-    } catch (_) {}
+    } catch (err) {
+      fb.notifySyncError?.('tải danh sách tài khoản', err);
+    }
   }
 
   async function syncSingleUserFromFirebase(fbUser, preferredName = '', { fastTimeoutMs = 1500 } = {}) {
     if (!fbUser || !fbUser.email) return null;
     const emailKey = fbUser.email.toLowerCase();
     const localAcc = loadAccounts().find((a) => a.email && a.email.toLowerCase() === emailKey);
-    // FAIL-CLOSED: Mặc định luôn là 'customer', tuyệt đối không bao giờ mặc định là 'admin' khi chưa xác minh Firestore
+    // FAIL-CLOSED: Mặc định luôn là 'customer', chỉ cấp quyền admin khi Firestore có role === 'admin'
     const defaultRole = localAcc?.role === 'admin' ? 'admin' : 'customer';
     const fallbackName =
       preferredName ||
@@ -582,10 +611,10 @@
     const applyRemoteSnap = (snap) => {
       if (snap && snap.exists()) {
         const d = snap.data() || {};
-        // Chỉ cấp quyền Admin khi document trên Firestore ghi rõ role === 'admin' hoặc registeredVia === 'firebase-console'
-        const isConsoleAdmin = d.role === 'admin' || d.registeredVia === 'firebase-console';
+        // Chỉ cấp quyền Admin khi document trên Firestore ghi rõ role === 'admin'
+        const isConsoleAdmin = d.role === 'admin';
         const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
-        const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
+        const resolvedVia = d.registeredVia || (isConsoleAdmin ? 'firebase-console' : 'web');
         const resolvedName =
           preferredName ||
           (isConsoleAdmin && (!d.name || d.name === 'Khách Lữ Hành' || d.name === emailKey.split('@')[0])
@@ -603,22 +632,13 @@
           orders: Array.isArray(d.orders) ? d.orders : []
         };
 
-        if (
-          d.role !== resolvedRole ||
-          d.registeredVia !== resolvedVia ||
-          d.name !== resolvedName ||
-          (!d.uid && fbUser.uid)
-        ) {
+        if ((!d.uid && fbUser.uid) || (!d.email) || (preferredName && d.name !== resolvedName)) {
           syncAccountToFirebase(accObj);
         }
       } else if (snap && typeof snap.exists === 'function' && !snap.exists()) {
-        // Chỉ khi Firestore phản hồi chắc chắn document chưa tồn tại VÀ không phải tài khoản web trong localStorage -> tài khoản tạo từ Firebase Console
-        if (!localAcc || (localAcc.role !== 'customer' && localAcc.registeredVia !== 'web')) {
-          accObj.role = 'admin';
-          accObj.registeredVia = 'firebase-console';
-          accObj.name = preferredName || fbUser.displayName || 'Quản Trị Viên';
-          syncAccountToFirebase(accObj);
-        }
+        // FAIL-CLOSED: Chưa có document trên Firestore -> tuyệt đối không tự suy đoán là admin
+        accObj.role = 'customer';
+        accObj.registeredVia = 'web';
       }
       return upsertLocalAccount(accObj) || accObj;
     };
@@ -626,7 +646,6 @@
     if (fb && fb.db && fb.getDoc) {
       const userRef = fb.doc(fb.db, 'users', emailKey);
       const getDocPromise = fb.getDoc(userRef);
-      // Nếu trình duyệt trống localStorage (ví dụ tab Ẩn danh), chờ đủ 5.5s để Firestore cold-start trả về đúng role thật
       const effectiveTimeoutMs = localAcc ? fastTimeoutMs : Math.max(fastTimeoutMs, 5500);
       try {
         const snap = await Promise.race([
@@ -649,16 +668,17 @@
                 }
               }
             })
-            .catch(() => {});
+            .catch((lateErr) => fb.notifySyncError?.('đọc hồ sơ tài khoản', lateErr));
         } else {
           applyRemoteSnap(snap);
         }
-      } catch (_) {}
+      } catch (err) {
+        fb.notifySyncError?.('đọc hồ sơ tài khoản', err);
+      }
     }
 
     const saved = upsertLocalAccount(accObj) || accObj;
     if (saved.role === 'admin') {
-      // Tải danh sách tài khoản chạy ngầm để không làm chậm bước đăng nhập của Admin
       pullAllAccountsFromFirebase().then(() => {
         if (accModal && accModal.classList.contains('is-open')) {
           renderAccountDashboard();
@@ -1315,9 +1335,9 @@
           charts: []
         };
         upsertLocalAccount(newAcc);
-        // Đảm bảo ghi hồ sơ role: 'customer', registeredVia: 'web' lên Firestore
+        // Đảm bảo tạo mới hồ sơ role: 'customer', registeredVia: 'web' lên Firestore
         await Promise.race([
-          syncAccountToFirebase(newAcc),
+          syncAccountToFirebase(newAcc, { isNewCustomer: true }),
           new Promise((resolve) => setTimeout(resolve, 3500))
         ]);
 
@@ -1354,6 +1374,11 @@
       } catch (_) {
       } finally {
         isAuthActionInProgress = false;
+        try {
+          sessionStorage.removeItem('astrolish_natal_payload');
+          sessionStorage.removeItem('astrolish_natal_result');
+          sessionStorage.removeItem('astrolish_order_chart_ctx');
+        } catch (_) {}
         setActiveUser(null);
         renderAccountDashboard();
         switchAccountTab('login');
@@ -1756,4 +1781,18 @@
   switchPlanet('sun');
   loadSkyData();
   setInterval(loadSkyData, 60000);
+
+  // Hỗ trợ đường dẫn /?tra-cuu=1 từ Trạm Kiến Thức (hoặc các trang con) để mở thẳng bảng nhập ngày giờ sinh
+  try {
+    const startParams = new URLSearchParams(window.location.search);
+    if (startParams.get('tra-cuu') === '1') {
+      openModal();
+      startParams.delete('tra-cuu');
+      const remainQs = startParams.toString();
+      const cleanUrl = remainQs ? `${window.location.pathname}?${remainQs}` : window.location.pathname;
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    }
+  } catch (_) {}
 })();

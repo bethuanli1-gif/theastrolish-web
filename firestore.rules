@@ -1,30 +1,256 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model — THE ASTROLISH (theastrolish-acc)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userEmail} (lowercase email address)
+// Fields:
+//   - email: string (required, matches userEmail, 3..254 chars, immutable once set)
+//   - role: string (required, 'customer' | 'admin', immutable from client; non-admin create must be 'customer')
+//   - registeredVia: string (optional, 'web' | 'firebase-console', immutable from client; create must be 'web')
+//   - uid: string (optional, 0..128 chars, immutable once non-empty)
+//   - name: string (optional, 0..120 chars)
+//   - charts: list (optional, max 3 items for customer, max 50 items for admin)
+//   - orders: list (optional, max 50 items — backup order snapshots)
+//   - createdAt: string or timestamp (optional, immutable once set)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: registrations
+// Document ID: auto-generated
+// Fields:
+//   - invoiceCode: string (required, 1..40 chars)
+//   - fullName: string (required, 1..150 chars)
+//   - email: string (required, 3..254 chars)
+//   - phone: string (optional, 0..40 chars)
+//   - birthDate: string (optional, 0..30 chars)
+//   - birthTime: string (optional, 0..20 chars)
+//   - birthPlace: string (optional, 0..200 chars)
+//   - coordSummary: string (optional, 0..150 chars)
+//   - note: string (optional, 0..2000 chars)
+//   - addons: list (optional, max 20 items)
+//   - grandTotal: number (required, 0..100000000)
+//   - status: string (required, 'pending' | 'payment_reported' | 'contacted' | 'completed' | 'cancelled')
+//   - paymentReportedByCustomer: bool (optional)
+//   - paymentReportedAt: timestamp (optional)
+//   - paymentReportedAtIso: string (optional, 0..40 chars)
+//   - createdDateText: string (optional, 0..40 chars)
+//   - createdAtMs: number (optional, >= 0)
+//   - createdAt: timestamp (required on create, immutable)
+//   - ownerUid: string (optional, 0..128 chars; required & must match request.auth.uid for customer creates)
+//   - ownerEmail: string (optional, 0..254 chars; required & must match request.auth.token.email.lower() for customer creates)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cho phép bất kỳ ai gửi đơn đăng ký mới (create) và cập nhật xác nhận thanh toán
-    // Chỉ tài khoản đã đăng nhập (Admin) mới có quyền đọc danh sách hoặc xóa
-    match /registrations/{registrationId} {
-      allow create, update: if true;
-      allow read, delete: if request.auth != null;
+
+    // ===========================================================
+    // Helper Functions
+    // ===========================================================
+    function isAuthenticated() {
+      return request.auth != null && request.auth.token.email != null;
     }
 
-    // Hồ sơ tài khoản khách hàng & danh sách bản đồ sao đã lưu
-    // Khách hàng: tối đa 3 bản đồ sao / email; Admin đã đăng nhập: không giới hạn
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isEmailOwner(userEmail) {
+      return isAuthenticated() && authEmail() == userEmail;
+    }
+
+    // Chỉ tài khoản đã được tạo sẵn trên Firebase Console với role == 'admin'
+    function isAdmin() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(authEmail()))
+        && get(/databases/$(database)/documents/users/$(authEmail())).data.role == 'admin';
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 254
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function uidUnchangedOnCreate(data) {
+      return !('uid' in data) || data.uid == '' || data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in resource.data)
+        || resource.data.uid == ''
+        || (
+          ('uid' in request.resource.data)
+          && request.resource.data.uid == resource.data.uid
+        );
+    }
+
+    // ===========================================================
+    // Domain Validators
+    // ===========================================================
+    function isValidUserDoc(userEmail, allowUnlimitedCharts) {
+      let data = request.resource.data;
+      let maxCharts = allowUnlimitedCharts ? 50 : 3;
+      return hasOnlyAllowedFields(data, [
+          'uid', 'name', 'email', 'role', 'registeredVia',
+          'charts', 'orders', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll(['email', 'role'])
+        && isValidEmail(data.email)
+        && data.email == userEmail
+        && data.role in ['customer', 'admin']
+        && (!('registeredVia' in data) || data.registeredVia in ['web', 'firebase-console'])
+        && isOptionalString(data, 'uid', 128)
+        && isOptionalString(data, 'name', 120)
+        && isOptionalList(data, 'charts', maxCharts)
+        && isOptionalList(data, 'orders', 50)
+        && (!('createdAt' in data) || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 40))
+        && isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidRegistrationDoc(data) {
+      return hasOnlyAllowedFields(data, [
+          'invoiceCode', 'fullName', 'email', 'phone',
+          'birthDate', 'birthTime', 'birthPlace', 'coordSummary',
+          'note', 'addons', 'grandTotal', 'status',
+          'paymentReportedByCustomer', 'paymentReportedAt', 'paymentReportedAtIso',
+          'createdDateText', 'createdAtMs', 'createdAt',
+          'ownerUid', 'ownerEmail'
+        ])
+        && data.keys().hasAll(['invoiceCode', 'fullName', 'email', 'grandTotal', 'status', 'createdAt'])
+        && data.invoiceCode is string && data.invoiceCode.size() >= 1 && data.invoiceCode.size() <= 40
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 150
+        && isValidEmail(data.email)
+        && isOptionalString(data, 'phone', 40)
+        && isOptionalString(data, 'birthDate', 30)
+        && isOptionalString(data, 'birthTime', 20)
+        && isOptionalString(data, 'birthPlace', 200)
+        && isOptionalString(data, 'coordSummary', 150)
+        && isOptionalString(data, 'note', 2000)
+        && isOptionalList(data, 'addons', 20)
+        && data.grandTotal is number && data.grandTotal >= 0 && data.grandTotal <= 100000000
+        && data.status in ['pending', 'payment_reported', 'contacted', 'completed', 'cancelled']
+        && isOptionalBool(data, 'paymentReportedByCustomer')
+        && isOptionalTimestamp(data, 'paymentReportedAt')
+        && isOptionalString(data, 'paymentReportedAtIso', 40)
+        && isOptionalString(data, 'createdDateText', 40)
+        && (!('createdAtMs' in data) || (data.createdAtMs is number && data.createdAtMs >= 0))
+        && data.createdAt is timestamp
+        && isOptionalString(data, 'ownerUid', 128)
+        && isOptionalString(data, 'ownerEmail', 254);
+    }
+
+    function isRegistrationOwner(data) {
+      return isAuthenticated() && (
+        (('ownerUid' in data) && data.ownerUid == request.auth.uid)
+        || (('ownerEmail' in data) && data.ownerEmail == authEmail())
+        || (('email' in data) && data.email is string && data.email.lower() == authEmail())
+      );
+    }
+
+    // ===========================================================
+    // Collection Rules: users
+    // ===========================================================
     match /users/{userEmail} {
-      allow read, create, update: if true
+      // Chủ tài khoản chỉ đọc được đúng hồ sơ của mình; Admin đọc được toàn bộ
+      allow read: if isEmailOwner(userEmail) || isAdmin();
+
+      // Tạo hồ sơ mới: CHỈ cho phép role == 'customer' và registeredVia == 'web'
+      // Tài khoản Admin bắt buộc tạo trực tiếp trên Firebase Console
+      allow create: if isAuthenticated()
+        && request.resource.data.role == 'customer'
+        && (!('registeredVia' in request.resource.data) || request.resource.data.registeredVia == 'web')
         && (
-          !('charts' in request.resource.data)
-          || request.resource.data.charts.size() <= 3
+          (isEmailOwner(userEmail) && uidUnchangedOnCreate(request.resource.data) && isValidUserDoc(userEmail, false))
+          || (isAdmin() && isValidUserDoc(userEmail, true))
+        );
+
+      // Cập nhật hồ sơ: KHÓA CỨNG trường role & registeredVia (không thể tự nâng hoặc hạ quyền từ trình duyệt)
+      allow update: if isAuthenticated()
+        && areImmutableFieldsUnchanged(['role', 'registeredVia'])
+        && (!('email' in resource.data) || request.resource.data.email == resource.data.email)
+        && (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt)
+        && (
+          (isEmailOwner(userEmail) && uidNotModified() && isValidUserDoc(userEmail, resource.data.role == 'admin'))
+          || (isAdmin() && isValidUserDoc(userEmail, true))
+        );
+
+      // Chỉ Admin được xóa hồ sơ
+      allow delete: if isAdmin();
+    }
+
+    // ===========================================================
+    // Collection Rules: registrations
+    // ===========================================================
+    match /registrations/{registrationId} {
+      // Admin xem được toàn bộ danh sách; khách đã đăng nhập chỉ xem được đúng đơn của mình
+      allow read: if isAdmin() || isRegistrationOwner(resource.data);
+
+      // Tạo đơn mới: yêu cầu đã đăng nhập; khách chỉ tạo được đơn thuộc về chính mình với trạng thái ban đầu
+      allow create: if isAuthenticated()
+        && isValidRegistrationDoc(request.resource.data)
+        && (
+          isAdmin()
           || (
-            request.auth != null
-            && (
-              request.resource.data.role == 'admin'
-              || (resource != null && resource.data.role == 'admin')
-            )
+            request.resource.data.ownerUid == request.auth.uid
+            && request.resource.data.ownerEmail == authEmail()
+            && request.resource.data.status in ['pending', 'payment_reported']
           )
         );
-      allow delete: if request.auth != null;
+
+      // Cập nhật đơn:
+      // - Admin được đổi trạng thái hợp lệ (giữ nguyên createdAt)
+      // - Chủ đơn chỉ được báo đã thanh toán (pending -> payment_reported) và không sửa các trường khác
+      allow update: if isAuthenticated()
+        && isValidRegistrationDoc(request.resource.data)
+        && areImmutableFieldsUnchanged(['createdAt'])
+        && (
+          isAdmin()
+          || (
+            isRegistrationOwner(resource.data)
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'payment_reported'
+            && request.resource.data.paymentReportedByCustomer == true
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'paymentReportedByCustomer', 'paymentReportedAt', 'paymentReportedAtIso'
+            ])
+          )
+        );
+
+      // Chỉ Admin được xóa đơn
+      allow delete: if isAdmin();
+    }
+
+    // Mặc định từ chối mọi đường dẫn khác
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

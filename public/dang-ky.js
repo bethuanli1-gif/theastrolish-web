@@ -16,7 +16,8 @@ import {
   updateDoc,
   serverTimestamp,
   showAuthLoading,
-  hideAuthLoading
+  hideAuthLoading,
+  notifySyncError
 } from './firebase-config.js';
 
 (function () {
@@ -419,7 +420,9 @@ import {
           createdAtMs: Date.now(),
           status: 'payment_reported',
           paymentReportedByCustomer: true,
-          paymentReportedAtIso: new Date().toISOString()
+          paymentReportedAtIso: new Date().toISOString(),
+          ownerUid: auth.currentUser?.uid || '',
+          ownerEmail: (auth.currentUser?.email || '').toLowerCase()
         };
         upsertLocalRegistration(confirmedOrderPayload);
 
@@ -440,6 +443,7 @@ import {
             updateDoc(doc(db, 'registrations', currentRegistrationDocId), {
               paymentReportedByCustomer: true,
               paymentReportedAt: serverTimestamp(),
+              paymentReportedAtIso: confirmedOrderPayload.paymentReportedAtIso,
               status: 'payment_reported'
             })
               .then(() => {
@@ -450,7 +454,9 @@ import {
                   status: 'payment_reported'
                 });
               })
-              .catch(() => {})
+              .catch((err) => {
+                notifySyncError('cập nhật xác nhận thanh toán', err);
+              })
           );
         } else {
           syncTasks.push(
@@ -468,7 +474,9 @@ import {
                   status: 'payment_reported'
                 });
               })
-              .catch(() => {})
+              .catch((err) => {
+                notifySyncError('ghi nhận đơn thanh toán mới', err);
+              })
           );
         }
 
@@ -525,23 +533,43 @@ import {
   async function saveOrderBackupToUserDoc(orderPayload) {
     try {
       const activeUser = getActiveUser();
-      const ownerEmail = (activeUser?.email || orderPayload.email || '').trim().toLowerCase();
+      const ownerEmail = (auth.currentUser?.email || activeUser?.email || orderPayload.email || '').trim().toLowerCase();
       if (!ownerEmail) return;
       const userRef = doc(db, 'users', ownerEmail);
       const snap = await getDoc(userRef);
       const prevOrders = snap.exists() && Array.isArray(snap.data()?.orders) ? snap.data().orders : [];
       const filtered = prevOrders.filter((o) => o.invoiceCode !== orderPayload.invoiceCode);
       filtered.unshift(orderPayload);
-      await setDoc(
-        userRef,
-        {
-          email: ownerEmail,
-          orders: filtered,
-          updatedAt: serverTimestamp()
-        },
-        { merge: true }
-      );
-    } catch (_) {}
+
+      if (snap.exists()) {
+        await setDoc(
+          userRef,
+          {
+            email: ownerEmail,
+            orders: filtered,
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      } else if (activeUser?.role !== 'admin') {
+        await setDoc(
+          userRef,
+          {
+            uid: auth.currentUser?.uid || activeUser?.uid || '',
+            name: activeUser?.name || orderPayload.fullName || 'Khách Lữ Hành',
+            email: ownerEmail,
+            role: 'customer',
+            registeredVia: 'web',
+            orders: filtered,
+            createdAt: new Date().toISOString(),
+            updatedAt: serverTimestamp()
+          },
+          { merge: true }
+        );
+      }
+    } catch (err) {
+      notifySyncError('lưu bản sao đơn vào hồ sơ tài khoản', err);
+    }
   }
 
   async function saveRegistrationToFirebase(orderData) {
@@ -562,7 +590,9 @@ import {
       grandTotal: orderData.grandTotal,
       status: 'pending', // pending | payment_reported | contacted | completed | cancelled
       createdAtMs,
-      createdDateText: orderData.createdDate
+      createdDateText: orderData.createdDate,
+      ownerUid: auth.currentUser?.uid || '',
+      ownerEmail: (auth.currentUser?.email || '').toLowerCase()
     };
 
     // Ghi đồng thời bản sao vào hồ sơ tài khoản users/{email} để Admin Dashboard luôn nhận đủ dữ liệu
@@ -587,12 +617,12 @@ import {
         msgEl.innerHTML = `✦ Đơn đăng ký đã được ghi nhận thành công trên hệ thống! Mã đơn: <strong>${orderData.invoiceCode}</strong>. Sau khi chuyển khoản MoMo, hãy bấm nút <strong>"Tôi đã hoàn tất thanh toán"</strong> bên dưới để theo dõi tiến trình giải mã.`;
       }
     } catch (err) {
-      console.error('Lỗi khi lưu đơn:', err);
+      notifySyncError('lưu đơn đăng ký', err);
       if (statusBox && msgEl) {
-        statusBox.style.background = 'rgba(244, 180, 26, 0.12)';
-        statusBox.style.borderColor = 'rgba(244, 180, 26, 0.45)';
-        msgEl.style.color = '#f4b41a';
-        msgEl.innerHTML = `✦ Mã hồ sơ <strong>${orderData.invoiceCode}</strong> đã được khởi tạo và lưu trữ trên thiết bị. Sau khi chuyển khoản MoMo, hãy bấm <strong>"Tôi đã hoàn tất thanh toán"</strong> bên dưới để mở trang theo dõi lộ trình giải mã.`;
+        statusBox.style.background = 'rgba(255, 99, 116, 0.14)';
+        statusBox.style.borderColor = 'rgba(255, 99, 116, 0.55)';
+        msgEl.style.color = '#ff9aa6';
+        msgEl.innerHTML = `⚠ Không thể đồng bộ đơn <strong>${orderData.invoiceCode}</strong> lên máy chủ Firestore (${err?.code || 'lỗi kết nối'}). Dữ liệu hiện chỉ lưu tạm trên thiết bị này — vui lòng kiểm tra lại kết nối hoặc báo cho The Astrolish.`;
       }
     }
   }
@@ -663,27 +693,51 @@ import {
     return normalized;
   }
 
-  async function syncAccountToFirebase(accObj) {
+  async function syncAccountToFirebase(accObj, { isNewCustomer = false } = {}) {
     if (!accObj || !accObj.email) return false;
     try {
       const emailKey = accObj.email.toLowerCase();
+      const userRef = doc(db, 'users', emailKey);
       const isAdmin = accObj.role === 'admin';
       const chartsList = Array.isArray(accObj.charts) ? accObj.charts : [];
-      await setDoc(
-        doc(db, 'users', emailKey),
-        {
-          uid: accObj.uid || '',
-          name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
-          email: emailKey,
-          role: accObj.role || 'customer',
-          registeredVia: accObj.registeredVia || (isAdmin ? 'firebase-console' : 'web'),
-          charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
-          updatedAt: serverTimestamp()
-        },
-        { merge: true }
-      );
+      const basePayload = {
+        uid: accObj.uid || auth.currentUser?.uid || '',
+        name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+        email: emailKey,
+        charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
+        updatedAt: serverTimestamp()
+      };
+
+      let docExists = false;
+      if (!isNewCustomer) {
+        try {
+          const existingSnap = await getDoc(userRef);
+          docExists = existingSnap.exists();
+        } catch (readErr) {
+          notifySyncError('đọc hồ sơ trước khi lưu', readErr);
+          return false;
+        }
+      }
+
+      if (docExists) {
+        await setDoc(userRef, basePayload, { merge: true });
+      } else if (isNewCustomer || !isAdmin) {
+        await setDoc(
+          userRef,
+          {
+            ...basePayload,
+            role: 'customer',
+            registeredVia: 'web',
+            createdAt: accObj.createdAt || new Date().toISOString()
+          },
+          { merge: true }
+        );
+      } else {
+        return false;
+      }
       return true;
-    } catch (_) {
+    } catch (err) {
+      notifySyncError('lưu hồ sơ tài khoản', err);
       return false;
     }
   }
@@ -951,7 +1005,7 @@ import {
           };
           upsertLocalAccount(newAcc);
           await Promise.race([
-            syncAccountToFirebase(newAcc),
+            syncAccountToFirebase(newAcc, { isNewCustomer: true }),
             new Promise((resolve) => setTimeout(resolve, 3500))
           ]);
           await afterAuthSuccess({
@@ -1001,13 +1055,15 @@ import {
             ]);
             if (snap && snap !== '__TIMEOUT__' && snap.exists()) {
               const d = snap.data() || {};
-              resolvedRole = d.role === 'admin' || d.registeredVia === 'firebase-console' ? 'admin' : 'customer';
+              resolvedRole = d.role === 'admin' ? 'admin' : 'customer';
               resolvedName = d.name || resolvedName;
               charts = Array.isArray(d.charts) ? d.charts : [];
             } else if (snap && snap !== '__TIMEOUT__' && typeof snap.exists === 'function' && !snap.exists()) {
-              resolvedRole = 'admin';
+              resolvedRole = 'customer';
             }
-          } catch (_) {}
+          } catch (err) {
+            notifySyncError('đọc hồ sơ tài khoản', err);
+          }
 
           const acc = upsertLocalAccount({
             uid: cred.user.uid,

@@ -847,29 +847,54 @@
     return normalized;
   }
 
-  async function syncAccountToFirebase(accObj) {
+  async function syncAccountToFirebase(accObj, { isNewCustomer = false } = {}) {
     if (!accObj || !accObj.email) return false;
     const fb = await waitForFirebase();
     if (!fb || !fb.db) return false;
     try {
       const emailKey = accObj.email.toLowerCase();
+      const userRef = fb.doc(fb.db, 'users', emailKey);
       const isAdmin = accObj.role === 'admin';
       const chartsList = Array.isArray(accObj.charts) ? accObj.charts : [];
-      await fb.setDoc(
-        fb.doc(fb.db, 'users', emailKey),
-        {
-          uid: accObj.uid || '',
-          name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
-          email: emailKey,
-          role: accObj.role || 'customer',
-          registeredVia: accObj.registeredVia || (isAdmin ? 'firebase-console' : 'web'),
-          charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
-          updatedAt: fb.serverTimestamp()
-        },
-        { merge: true }
-      );
+      const basePayload = {
+        uid: accObj.uid || fb.auth?.currentUser?.uid || '',
+        name: accObj.name || (isAdmin ? 'Quản Trị Viên' : 'Khách Lữ Hành'),
+        email: emailKey,
+        charts: isAdmin ? chartsList : chartsList.slice(0, MAX_CHARTS_PER_USER),
+        updatedAt: fb.serverTimestamp()
+      };
+
+      let docExists = false;
+      if (!isNewCustomer && fb.getDoc) {
+        try {
+          const existingSnap = await fb.getDoc(userRef);
+          docExists = existingSnap.exists();
+        } catch (readErr) {
+          fb.notifySyncError?.('đọc hồ sơ trước khi lưu', readErr);
+          return false;
+        }
+      }
+
+      if (docExists) {
+        // Hồ sơ đã có sẵn -> không bao giờ ghi đè role/registeredVia
+        await fb.setDoc(userRef, basePayload, { merge: true });
+      } else if (isNewCustomer || !isAdmin) {
+        await fb.setDoc(
+          userRef,
+          {
+            ...basePayload,
+            role: 'customer',
+            registeredVia: 'web',
+            createdAt: accObj.createdAt || new Date().toISOString()
+          },
+          { merge: true }
+        );
+      } else {
+        return false;
+      }
       return true;
-    } catch (_) {
+    } catch (err) {
+      fb.notifySyncError?.('lưu bản đồ sao lên Firestore', err);
       return false;
     }
   }
@@ -898,7 +923,7 @@
     };
 
     if (fb && fb.db && fb.getDoc) {
-      const waitMs = localAcc ? 1500 : 5000;
+      const waitMs = localAcc ? 2500 : 5000;
       try {
         const snap = await Promise.race([
           fb.getDoc(fb.doc(fb.db, 'users', emailKey)),
@@ -906,9 +931,9 @@
         ]);
         if (snap && snap !== '__TIMEOUT__' && snap.exists()) {
           const d = snap.data() || {};
-          const isConsoleAdmin = d.role === 'admin' || d.registeredVia === 'firebase-console';
+          const isConsoleAdmin = d.role === 'admin';
           const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
-          const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
+          const resolvedVia = d.registeredVia || (isConsoleAdmin ? 'firebase-console' : 'web');
           accObj = {
             uid: fbUser.uid || d.uid || '',
             name: preferredName || d.name || fallbackName,
@@ -923,12 +948,12 @@
               : []
           };
         } else if (snap && snap !== '__TIMEOUT__' && typeof snap.exists === 'function' && !snap.exists()) {
-          if (!localAcc || (localAcc.role !== 'customer' && localAcc.registeredVia !== 'web')) {
-            accObj.role = 'admin';
-            accObj.registeredVia = 'firebase-console';
-          }
+          accObj.role = 'customer';
+          accObj.registeredVia = 'web';
         }
-      } catch (_) {}
+      } catch (err) {
+        fb.notifySyncError?.('đọc hồ sơ tài khoản', err);
+      }
     }
 
     return upsertLocalAccount(accObj) || accObj;
@@ -1257,8 +1282,8 @@
           };
           upsertLocalAccount(newAcc);
           await Promise.race([
-            syncAccountToFirebase(newAcc),
-            new Promise((resolve) => setTimeout(resolve, 900))
+            syncAccountToFirebase(newAcc, { isNewCustomer: true }),
+            new Promise((resolve) => setTimeout(resolve, 2500))
           ]);
 
           await completeAuthFlow({
