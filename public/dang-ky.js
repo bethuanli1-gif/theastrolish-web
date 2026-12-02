@@ -952,7 +952,7 @@ import {
           upsertLocalAccount(newAcc);
           await Promise.race([
             syncAccountToFirebase(newAcc),
-            new Promise((resolve) => setTimeout(resolve, 900))
+            new Promise((resolve) => setTimeout(resolve, 3500))
           ]);
           await afterAuthSuccess({
             uid: cred.user.uid,
@@ -997,14 +997,14 @@ import {
           try {
             const snap = await Promise.race([
               getDoc(doc(db, 'users', emailKey)),
-              new Promise((resolve) => setTimeout(() => resolve(null), 1200))
+              new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 5000))
             ]);
-            if (snap && snap.exists()) {
+            if (snap && snap !== '__TIMEOUT__' && snap.exists()) {
               const d = snap.data() || {};
-              resolvedRole = d.role === 'admin' || d.registeredVia !== 'web' ? 'admin' : 'customer';
+              resolvedRole = d.role === 'admin' || d.registeredVia === 'firebase-console' ? 'admin' : 'customer';
               resolvedName = d.name || resolvedName;
               charts = Array.isArray(d.charts) ? d.charts : [];
-            } else if (snap && !snap.exists()) {
+            } else if (snap && snap !== '__TIMEOUT__' && typeof snap.exists === 'function' && !snap.exists()) {
               resolvedRole = 'admin';
             }
           } catch (_) {}

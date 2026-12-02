@@ -556,17 +556,18 @@
     } catch (_) {}
   }
 
-  async function syncSingleUserFromFirebase(fbUser, preferredName = '', { fastTimeoutMs = 1200 } = {}) {
+  async function syncSingleUserFromFirebase(fbUser, preferredName = '', { fastTimeoutMs = 1500 } = {}) {
     if (!fbUser || !fbUser.email) return null;
     const emailKey = fbUser.email.toLowerCase();
     const localAcc = loadAccounts().find((a) => a.email && a.email.toLowerCase() === emailKey);
-    const isLocalWebCustomer = localAcc && localAcc.registeredVia === 'web' && localAcc.role !== 'admin';
-    const defaultRole = isLocalWebCustomer ? 'customer' : 'admin';
+    // FAIL-CLOSED: Mặc định luôn là 'customer', tuyệt đối không bao giờ mặc định là 'admin' khi chưa xác minh Firestore
+    const defaultRole = localAcc?.role === 'admin' ? 'admin' : 'customer';
     const fallbackName =
       preferredName ||
       fbUser.displayName ||
+      localAcc?.name ||
       (defaultRole === 'admin' ? 'Quản Trị Viên' : emailKey.split('@')[0] || 'Khách Lữ Hành');
-    const fb = await waitForFirebase(1800);
+    const fb = await waitForFirebase(2500);
 
     let accObj = {
       uid: fbUser.uid || '',
@@ -581,8 +582,8 @@
     const applyRemoteSnap = (snap) => {
       if (snap && snap.exists()) {
         const d = snap.data() || {};
-        // Mọi tài khoản tạo trực tiếp trên Firebase Console (không phải đăng ký qua form web) luôn có quyền Admin ngay lập tức
-        const isConsoleAdmin = d.role === 'admin' || d.registeredVia !== 'web';
+        // Chỉ cấp quyền Admin khi document trên Firestore ghi rõ role === 'admin' hoặc registeredVia === 'firebase-console'
+        const isConsoleAdmin = d.role === 'admin' || d.registeredVia === 'firebase-console';
         const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
         const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
         const resolvedName =
@@ -608,15 +609,16 @@
           d.name !== resolvedName ||
           (!d.uid && fbUser.uid)
         ) {
-          // Đồng bộ ghi ngầm (không chặn UI đăng nhập)
           syncAccountToFirebase(accObj);
         }
-      } else {
-        // Tài khoản được tạo trực tiếp từ Firebase Console Authentication -> cấp quyền Admin ngay lập tức
-        accObj.role = 'admin';
-        accObj.registeredVia = 'firebase-console';
-        accObj.name = preferredName || fbUser.displayName || 'Quản Trị Viên';
-        syncAccountToFirebase(accObj);
+      } else if (snap && typeof snap.exists === 'function' && !snap.exists()) {
+        // Chỉ khi Firestore phản hồi chắc chắn document chưa tồn tại VÀ không phải tài khoản web trong localStorage -> tài khoản tạo từ Firebase Console
+        if (!localAcc || (localAcc.role !== 'customer' && localAcc.registeredVia !== 'web')) {
+          accObj.role = 'admin';
+          accObj.registeredVia = 'firebase-console';
+          accObj.name = preferredName || fbUser.displayName || 'Quản Trị Viên';
+          syncAccountToFirebase(accObj);
+        }
       }
       return upsertLocalAccount(accObj) || accObj;
     };
@@ -624,13 +626,14 @@
     if (fb && fb.db && fb.getDoc) {
       const userRef = fb.doc(fb.db, 'users', emailKey);
       const getDocPromise = fb.getDoc(userRef);
+      // Nếu trình duyệt trống localStorage (ví dụ tab Ẩn danh), chờ đủ 5.5s để Firestore cold-start trả về đúng role thật
+      const effectiveTimeoutMs = localAcc ? fastTimeoutMs : Math.max(fastTimeoutMs, 5500);
       try {
         const snap = await Promise.race([
           getDocPromise,
-          new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), fastTimeoutMs))
+          new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), effectiveTimeoutMs))
         ]);
         if (snap === '__TIMEOUT__') {
-          // Nếu Firestore phản hồi chậm, trả về ngay lập tức và tiếp tục cập nhật ngầm khi nhận được dữ liệu
           getDocPromise
             .then((lateSnap) => {
               const updated = applyRemoteSnap(lateSnap);
@@ -924,6 +927,7 @@
     }
     if (welcomeName) {
       welcomeName.textContent = isAdmin ? 'BẢNG QUẢN TRỊ DỮ LIỆU SINH' : `HỒ SƠ CỦA ${(user.name || 'BẠN').toUpperCase()}`;
+      welcomeName.title = welcomeName.textContent;
     }
     if (emailLine) {
       emailLine.textContent = isAdmin
@@ -1220,12 +1224,16 @@
           'XÁC THỰC THÀNH CÔNG!',
           'Đang mở khóa dữ liệu hồ sơ bản đồ sao...'
         );
-        const accObj = await syncSingleUserFromFirebase(cred.user, '', { fastTimeoutMs: 1200 });
+        const accObj = await syncSingleUserFromFirebase(cred.user, '', { fastTimeoutMs: 1500 });
+        const resolvedRole = accObj?.role === 'admin' ? 'admin' : 'customer';
         const activeUser = {
           uid: cred.user.uid,
-          name: accObj?.name || cred.user.displayName || 'Quản Trị Viên',
+          name:
+            accObj?.name ||
+            cred.user.displayName ||
+            (resolvedRole === 'admin' ? 'Quản Trị Viên' : (cred.user.email || email).split('@')[0]),
           email: accObj?.email || (cred.user.email || email).toLowerCase(),
-          role: accObj?.role || 'admin'
+          role: resolvedRole
         };
         setActiveUser(activeUser);
 
@@ -1307,10 +1315,10 @@
           charts: []
         };
         upsertLocalAccount(newAcc);
-        // Đồng bộ Firestore với giới hạn chờ ngắn để tạo tài khoản nhanh tức thì
+        // Đảm bảo ghi hồ sơ role: 'customer', registeredVia: 'web' lên Firestore
         await Promise.race([
           syncAccountToFirebase(newAcc),
-          new Promise((resolve) => setTimeout(resolve, 900))
+          new Promise((resolve) => setTimeout(resolve, 3500))
         ]);
 
         const activeUser = {

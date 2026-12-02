@@ -878,13 +878,14 @@
     if (!fbUser || !fbUser.email) return null;
     const emailKey = fbUser.email.toLowerCase();
     const localAcc = loadLocalAccounts().find((a) => a.email && a.email.toLowerCase() === emailKey);
-    const isLocalWebCustomer = localAcc && localAcc.registeredVia === 'web' && localAcc.role !== 'admin';
-    const defaultRole = isLocalWebCustomer ? 'customer' : 'admin';
+    // FAIL-CLOSED: Mặc định luôn là 'customer'
+    const defaultRole = localAcc?.role === 'admin' ? 'admin' : 'customer';
     const fallbackName =
       preferredName ||
       fbUser.displayName ||
+      localAcc?.name ||
       (defaultRole === 'admin' ? 'Quản Trị Viên' : emailKey.split('@')[0] || 'Khách Lữ Hành');
-    const fb = await waitForFirebase();
+    const fb = await waitForFirebase(2500);
 
     let accObj = {
       uid: fbUser.uid || '',
@@ -897,14 +898,15 @@
     };
 
     if (fb && fb.db && fb.getDoc) {
+      const waitMs = localAcc ? 1500 : 5000;
       try {
         const snap = await Promise.race([
           fb.getDoc(fb.doc(fb.db, 'users', emailKey)),
-          new Promise((resolve) => setTimeout(() => resolve(null), 1200))
+          new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), waitMs))
         ]);
-        if (snap && snap.exists()) {
+        if (snap && snap !== '__TIMEOUT__' && snap.exists()) {
           const d = snap.data() || {};
-          const isConsoleAdmin = d.role === 'admin' || d.registeredVia !== 'web';
+          const isConsoleAdmin = d.role === 'admin' || d.registeredVia === 'firebase-console';
           const resolvedRole = isConsoleAdmin ? 'admin' : 'customer';
           const resolvedVia = isConsoleAdmin ? 'firebase-console' : 'web';
           accObj = {
@@ -920,6 +922,11 @@
                 : d.charts.slice(0, MAX_CHARTS_PER_USER)
               : []
           };
+        } else if (snap && snap !== '__TIMEOUT__' && typeof snap.exists === 'function' && !snap.exists()) {
+          if (!localAcc || (localAcc.role !== 'customer' && localAcc.registeredVia !== 'web')) {
+            accObj.role = 'admin';
+            accObj.registeredVia = 'firebase-console';
+          }
         }
       } catch (_) {}
     }

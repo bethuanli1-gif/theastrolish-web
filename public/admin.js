@@ -131,35 +131,52 @@ async function verifyIsAdminUser(fbUser) {
   if (!fbUser || !fbUser.email) return false;
   const emailKey = fbUser.email.toLowerCase();
 
-  // Kiểm tra local cache trước để đối chiếu nếu Firestore chậm
-  let localRole = null;
+  let localAcc = null;
   try {
     const localAccs = JSON.parse(localStorage.getItem('astrolish_accounts_v1') || '[]');
-    const found = Array.isArray(localAccs)
+    localAcc = Array.isArray(localAccs)
       ? localAccs.find((a) => a.email && a.email.toLowerCase() === emailKey)
       : null;
-    if (found) {
-      localRole = found.role === 'admin' || found.registeredVia !== 'web' ? 'admin' : 'customer';
-    }
   } catch (_) {}
 
   try {
+    // BẮT BUỘC xác minh trực tiếp với Firestore (Fail-Closed: timeout hoặc lỗi mạng đều từ chối truy cập)
     const snap = await Promise.race([
       getDoc(doc(db, 'users', emailKey)),
-      new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 2500))
+      new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), 6000))
     ]);
 
-    if (snap === '__TIMEOUT__') {
-      return localRole === 'admin';
+    if (!snap || snap === '__TIMEOUT__') {
+      return false;
     }
-    if (snap && snap.exists()) {
+
+    if (snap.exists()) {
       const d = snap.data() || {};
-      return d.role === 'admin' || d.registeredVia !== 'web';
+      const isAdm = d.role === 'admin' || d.registeredVia === 'firebase-console';
+      if (!isAdm) {
+        // Đảm bảo giữ nguyên quyền customer trong phiên trình duyệt
+        try {
+          localStorage.setItem(
+            ACC_SESSION_KEY,
+            JSON.stringify({
+              uid: fbUser.uid,
+              name: d.name || fbUser.displayName || emailKey.split('@')[0],
+              email: emailKey,
+              role: 'customer'
+            })
+          );
+        } catch (_) {}
+      }
+      return isAdm;
     }
-    // Tài khoản tạo trực tiếp trên Firebase Console Auth (chưa có doc web trong users) -> Admin
-    return localRole !== 'customer';
+
+    // Nếu document chưa có trên Firestore: chỉ cho phép khi KHÔNG phải tài khoản đăng ký qua web
+    if (localAcc && (localAcc.role === 'customer' || localAcc.registeredVia === 'web')) {
+      return false;
+    }
+    return true;
   } catch (_) {
-    return localRole === 'admin';
+    return false;
   }
 }
 

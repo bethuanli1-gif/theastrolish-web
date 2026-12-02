@@ -3,287 +3,489 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trạm Kiến Thức — THE ASTROLISH</title>
-  <meta name="description" content="Thư viện cẩm nang chiêm tinh học chuẩn mực thiên văn học dễ hiểu, gần gũi và ứng dụng thực tiễn của The Astrolish." />
-
-  <!-- Google Fonts -->
+  <title>TRẠM KIẾN THỨC CHIÊM TINH — THE ASTROLISH</title>
+  <meta name="description" content="Không gian tổng hợp kiến thức chiêm tinh học phương Tây từ nền tảng đến chuyên sâu: 12 cung hoàng đạo, 12 nhà, hành tinh và góc chiếu dễ hiểu, giàu tính ứng dụng." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/theme-celestial.css" />
-  <link rel="stylesheet" href="/theme-flat.css" />
+  <link rel="stylesheet" href="/theme-gamecore.css" />
 </head>
-<body>
+<body class="gc-retro-page gc-register-page gc-knowledge-page">
 
-
-
-
+  <!-- Con trỏ chuột hình ngôi sao thoi nhọn (Star Diamond Cursor) -->
   <div class="star-diamond-cursor" id="starCursor" aria-hidden="true">
     <svg viewBox="0 0 24 24" class="star-cursor-svg">
       <path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="#FFFFFF"/>
-      <circle cx="12" cy="12" r="2" fill="#BFE0FF"/>
+      <circle cx="12" cy="12" r="2.2" fill="#19B5FF"/>
     </svg>
   </div>
 
-  <!-- Sidebar Header -->
-  <header class="site-header">
-    <div class="header-bar">
-      <a href="/index.html" class="brand-stamp-logo" aria-label="The Astrolish Trang Chủ" title="The Astrolish - Về Trang Chủ" style="text-decoration: none; font-family: 'DFVN Tan Mon Cheri', serif; font-size: 1.25rem; letter-spacing: 0.12em; color: var(--forest-green);">
+  <!-- Ticker Marquee 100vw: Đồng bộ dữ liệu Live Sky Ephemeris -->
+  <div class="gc-ticker" id="gcTicker" role="marquee" aria-label="Vị trí các hành tinh hiện tại">
+    <div class="gc-ticker__track" id="gcTickerTrack"></div>
+  </div>
+
+  <!-- LỚP CURTAIN CHÍNH (Mở ra bảng Footer phía dưới khi cuộn tới đáy) -->
+  <div class="gc-page-curtain">
+    <!-- Lớp nền Vector Thiên Văn chuyển động mờ ảo phía sau nội dung -->
+    <div class="rg-ambient-bg" aria-hidden="true">
+      <div class="rg-ambient-nebula rg-ambient-nebula--1"></div>
+      <div class="rg-ambient-nebula rg-ambient-nebula--2"></div>
+
+      <svg class="rg-ambient-svg rg-ambient-svg--orbit-1" viewBox="0 0 800 800">
+        <circle cx="400" cy="400" r="350" stroke="rgba(25, 181, 255, 0.14)" stroke-width="1" stroke-dasharray="4 14" fill="none" />
+        <circle cx="400" cy="400" r="275" stroke="rgba(244, 180, 26, 0.13)" stroke-width="1" fill="none" />
+        <circle cx="400" cy="400" r="190" stroke="rgba(25, 181, 255, 0.1)" stroke-width="1" stroke-dasharray="2 8" fill="none" />
+        <line x1="30" y1="400" x2="770" y2="400" stroke="rgba(25, 181, 255, 0.07)" stroke-width="1" />
+        <line x1="400" y1="30" x2="400" y2="770" stroke="rgba(25, 181, 255, 0.07)" stroke-width="1" />
+        <path d="M400 32 L408 54 L430 62 L408 70 L400 92 L392 70 L370 62 L392 54 Z" fill="rgba(244, 180, 26, 0.35)" />
+      </svg>
+
+      <svg class="rg-ambient-svg rg-ambient-svg--orbit-2" viewBox="0 0 700 700">
+        <circle cx="350" cy="350" r="300" stroke="rgba(244, 180, 26, 0.12)" stroke-width="1" stroke-dasharray="6 16" fill="none" />
+        <circle cx="350" cy="350" r="215" stroke="rgba(25, 181, 255, 0.12)" stroke-width="1" fill="none" />
+        <ellipse cx="350" cy="350" rx="300" ry="115" stroke="rgba(25, 181, 255, 0.09)" stroke-width="1" fill="none" transform="rotate(-24 350 350)" />
+        <ellipse cx="350" cy="350" rx="300" ry="115" stroke="rgba(244, 180, 26, 0.08)" stroke-width="1" stroke-dasharray="3 10" fill="none" transform="rotate(36 350 350)" />
+      </svg>
+    </div>
+
+    <!-- Thanh điều hướng full-bleed tràn viền -->
+    <header class="rp-topbar">
+      <a href="/" class="rp-brand">
         <span>THE ASTROLISH</span>
       </a>
-
-      <nav class="bookmark-tabs-nav" aria-label="Điều hướng các trang">
-        <a href="/index.html" class="bookmark-tab" data-nav="home">
-          <span>◈ TRANG CHỦ</span>
-        </a>
-        <a href="/thong-diep-hom-nay.html" class="bookmark-tab" data-nav="thong-diep">
-          <span>✦ THÔNG ĐIỆP HÔM NAY</span>
-        </a>
-        <a href="/tram-kien-thuc.html" class="bookmark-tab is-active" data-nav="kien-thuc">
-          <span>⌬ TRẠM KIẾN THỨC</span>
-        </a>
-        <a href="/dang-ky.html" class="bookmark-tab" data-nav="dang-ky">
-          <span>★ ĐĂNG KÝ</span>
-        </a>
+      <nav class="rp-nav" aria-label="Điều hướng">
+        <a href="/" class="rp-nav__link">← TRẠM CHÍNH</a>
+        <a href="/ban-do-sao.html" class="rp-nav__link">☉ BẢN ĐỒ SAO</a>
+        <a href="/nghich-hanh.html" class="rp-nav__link">℞ NGHỊCH HÀNH</a>
+        <a href="/dang-ky.html" class="rp-nav__link is-gold-btn">✦ ĐĂNG KÝ GIẢI MÃ</a>
       </nav>
-    </div>
-  </header>
+    </header>
 
-  <!-- Main Content Layout Dọc -->
-  <main class="vertical-page-main">
-    
-    <section class="knowledge-station-section" id="knowledge-station" style="margin-top: 1rem; margin-bottom: 5rem; width: 100%;">
-      <div class="container" style="max-width: 1100px;">
-        
-        <div class="section-header" style="text-align: center; margin-bottom: 2.5rem;">
-          <span class="section-header__kicker">✦ THE ASTROLISH ARCHIVE · TRẠM KIẾN THỨC ✦</span>
-          <h1 class="section-header__title" style="font-size: 2.5rem;">Góc Lưu Trữ Ký Họa &amp; <em>Cẩm Nang Chiêm Tinh</em></h1>
-          <p class="section-header__desc" style="max-width: 680px; margin: 0.5rem auto 0; color: var(--ink-muted);">
-            Mỗi bài viết được biên soạn tỉ mỉ như một trang báo cắt dán, mang đến cho bạn góc nhìn chuẩn mực thiên văn học dễ hiểu, gần gũi và ứng dụng thực tiễn.
-          </p>
+    <main class="ks-main">
+      <!-- 1. HERO SECTION -->
+      <section class="ks-hero rp-reveal">
+        <div class="ks-hero__astrolabe" aria-hidden="true">
+          <svg class="ks-hero__astrolabe-svg" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="54" stroke="rgba(25, 181, 255, 0.38)" stroke-width="1" stroke-dasharray="4 7" fill="none" />
+            <circle cx="60" cy="60" r="40" stroke="rgba(244, 180, 26, 0.45)" stroke-width="1" fill="none" />
+            <circle cx="60" cy="60" r="25" stroke="rgba(25, 181, 255, 0.22)" stroke-width="1" stroke-dasharray="2 5" fill="none" />
+            <path d="M60 3 L63 12 L72 15 L63 18 L60 27 L57 18 L48 15 L57 12 Z" fill="rgba(244, 180, 26, 0.85)" />
+          </svg>
+          <span class="ks-hero__astrolabe-core">⌬</span>
         </div>
 
-        <!-- Labeled Tab Dividers -->
-        <div class="binder-tabs-divider" role="tablist">
-          <button type="button" class="binder-tab-btn is-active" data-cat="all">Tất Cả Tư Liệu</button>
-          <button type="button" class="binder-tab-btn" data-cat="zodiac">12 Cung Hoàng Đạo</button>
-          <button type="button" class="binder-tab-btn" data-cat="houses">12 Nhà Chiêm Tinh</button>
-          <button type="button" class="binder-tab-btn" data-cat="aspects">Góc Chiếu Thiên Thể</button>
-          <button type="button" class="binder-tab-btn" data-cat="intro">Nhập Môn Chiêm Tinh</button>
+        <div class="rp-kicker">
+          <span class="gc-live-dot"></span> THE ASTROLISH · CHUYÊN TRANG KIẾN THỨC CHIÊM TINH
         </div>
 
-        <!-- Search Bar -->
-        <div class="label-maker-search-box">
-          <div class="dymo-tag-container">
-            <span class="dymo-tag-label">LABEL: SEARCH</span>
-            <input type="text" id="knowledgeSearchInput" class="dymo-tag-input" placeholder="Lần tìm dấu vết vũ trụ (Nhà 10, Cung Mọc, Sao Thủy...)..." />
+        <h1 class="ks-hero__title">
+          Trạm Kiến Thức &amp; <em>Cẩm Nang Vũ Trụ</em>
+        </h1>
+
+        <p class="ks-hero__desc">
+          Không gian tổng hợp kiến thức chiêm tinh học phương Tây từ nền tảng đến chuyên sâu — giải nghĩa rõ ràng 12 cung hoàng đạo, 12 nhà, hành tinh và góc chiếu để bạn dễ dàng tra cứu và thấu hiểu bản thân.
+        </p>
+
+        <div class="rp-stats-bar">
+          <div class="rp-stat-item">
+            <span class="rp-stat__num is-neon" id="ksTotalCountStat">06</span>
+            <span class="rp-stat__label">BÀI VIẾT<br/>KIẾN THỨC</span>
+          </div>
+          <div class="rp-stat-item">
+            <span class="rp-stat__num is-gold">04</span>
+            <span class="rp-stat__label">CHUYÊN MỤC<br/>CHỦ ĐỀ</span>
+          </div>
+          <div class="rp-stat-item">
+            <span class="rp-stat__num">12</span>
+            <span class="rp-stat__label">CUNG HOÀNG ĐẠO<br/>&amp; NHÀ PLACIDUS</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. BỘ LỌC CHUYÊN MỤC & TÌM KIẾM TỨC THỜI -->
+      <section class="ks-controls rp-reveal" aria-label="Bộ lọc và tìm kiếm bài viết">
+        <div class="ks-controls__top">
+          <div class="ks-tabs" role="tablist" aria-label="Chuyên mục chiêm tinh">
+            <button type="button" class="ks-tab is-active" data-cat="all" role="tab" aria-selected="true">
+              <span>Tất Cả Bài Viết</span>
+              <span class="ks-tab__count" data-count-for="all">6</span>
+            </button>
+            <button type="button" class="ks-tab" data-cat="zodiac" role="tab" aria-selected="false">
+              <span>12 Cung Hoàng Đạo</span>
+              <span class="ks-tab__count" data-count-for="zodiac">2</span>
+            </button>
+            <button type="button" class="ks-tab" data-cat="houses" role="tab" aria-selected="false">
+              <span>12 Nhà Chiêm Tinh</span>
+              <span class="ks-tab__count" data-count-for="houses">1</span>
+            </button>
+            <button type="button" class="ks-tab" data-cat="aspects" role="tab" aria-selected="false">
+              <span>Góc Chiếu Thiên Thể</span>
+              <span class="ks-tab__count" data-count-for="aspects">1</span>
+            </button>
+            <button type="button" class="ks-tab" data-cat="intro" role="tab" aria-selected="false">
+              <span>Nhập Môn Chiêm Tinh</span>
+              <span class="ks-tab__count" data-count-for="intro">2</span>
+            </button>
           </div>
         </div>
 
-        <!-- Article Cards -->
-        <div class="knowledge-articles-grid" id="knowledgeGrid">
-          
-          <!-- Bài 1: 12 Cung Hoàng Đạo -->
-          <article class="clipping-article-card" data-cat="zodiac">
-            <div class="torn-paper-edge-top"></div>
-            <div class="article-postal-stamp">
-              <span>ZODIAC</span>
-              <strong>01</strong>
+        <div class="ks-search-row">
+          <div class="ks-search-box">
+            <span class="ks-search-box__icon" aria-hidden="true">⌕</span>
+            <input
+              type="text"
+              id="knowledgeSearchInput"
+              class="ks-search-input"
+              placeholder="Tìm nhanh chủ đề (Nhà 10, Bọ Cạp, Placidus, Nghịch hành, Nguyên tố...)..."
+              autocomplete="off"
+            />
+            <button type="button" class="ks-search-clear" id="ksSearchClear" aria-label="Xóa từ khóa" hidden>✕</button>
+          </div>
+          <div class="ks-result-meta" id="ksResultMeta">
+            HIỂN THỊ <strong>06 / 06</strong> BÀI VIẾT KIẾN THỨC
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. LƯỚI THẺ BÀI VIẾT -->
+      <section aria-label="Danh sách bài viết Trạm Kiến Thức">
+        <div class="ks-grid" id="knowledgeGrid">
+
+          <!-- Bài 01: 12 Cung Hoàng Đạo -->
+          <article class="ks-card rp-reveal" data-cat="zodiac" data-article-id="4-nhom-nguyen-to" tabindex="0">
+            <div class="ks-card__head">
+              <div class="ks-card__badge-group">
+                <span class="ks-card__glyph" aria-hidden="true">🜂</span>
+                <div>
+                  <span class="ks-card__cat">12 Cung Hoàng Đạo</span>
+                </div>
+              </div>
+              <span class="ks-card__code">#01</span>
             </div>
-            <div>
-              <span class="article-category-tag">12 Cung Hoàng Đạo</span>
-              <h3 class="article-headline">4 Nhóm Nguyên Tố &amp; Bức Tranh Năng Lượng Đa Sắc</h3>
-              <p class="article-excerpt">
+
+            <div class="ks-card__body">
+              <h2 class="ks-card__title">4 Nhóm Nguyên Tố &amp; Bức Tranh Năng Lượng Đa Sắc</h2>
+              <p class="ks-card__excerpt">
                 Lửa nồng nhiệt, Đất kiên định, Khí linh hoạt và Nước sâu thẳm. Hiểu cách 4 nguyên tố vận hành giúp bạn nhận diện những thiếu hụt và điểm tựa nội lực của chính mình.
               </p>
             </div>
-            <div>
-              <div class="article-key-takeaways">
-                <strong>Điểm mấu chốt:</strong>
-                <ul>
-                  <li>Cân bằng nguyên tố giúp duy trì sức khỏe tinh thần.</li>
-                  <li>Nguyên tố trội định hình phong cách phản ứng với căng thẳng.</li>
-                </ul>
-              </div>
-              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
-                ✦ Hồ sơ lưu trữ: #ElementModality
-              </span>
+
+            <div class="ks-card__takeaways">
+              <span class="ks-card__takeaways-label">✦ Điểm mấu chốt</span>
+              <ul>
+                <li>Cân bằng nguyên tố giúp duy trì sức khỏe tinh thần.</li>
+                <li>Nguyên tố trội định hình phong cách phản ứng với căng thẳng.</li>
+              </ul>
+            </div>
+
+            <span class="ks-card__tags">#ElementModality · #4NguyenTo</span>
+
+            <div class="ks-card__foot">
+              <button type="button" class="ks-copy-btn" data-copy-slug="4-nhom-nguyen-to" title="Sao chép đường dẫn riêng của bài viết này">
+                🔗 SAO CHÉP LINK
+              </button>
+              <a href="/tram-kien-thuc.html?bai=4-nhom-nguyen-to" class="ks-card__read-btn" data-open-slug="4-nhom-nguyen-to">
+                XEM THÊM <i aria-hidden="true">→</i>
+              </a>
             </div>
           </article>
 
-          <!-- Bài 2: 12 Nhà Chiêm Tinh -->
-          <article class="clipping-article-card" data-cat="houses">
-            <div class="torn-paper-edge-top"></div>
-            <div class="article-postal-stamp">
-              <span>HOUSES</span>
-              <strong>02</strong>
+          <!-- Bài 02: 12 Nhà Chiêm Tinh -->
+          <article class="ks-card rp-reveal" data-cat="houses" data-article-id="nha-10-midheaven" tabindex="0">
+            <div class="ks-card__head">
+              <div class="ks-card__badge-group">
+                <span class="ks-card__glyph" aria-hidden="true">MC</span>
+                <div>
+                  <span class="ks-card__cat">12 Nhà Chiêm Tinh</span>
+                </div>
+              </div>
+              <span class="ks-card__code">#02</span>
             </div>
-            <div>
-              <span class="article-category-tag">12 Nhà Chiêm Tinh</span>
-              <h3 class="article-headline">Nhà 10 (Midheaven) — La Bàn Danh Vọng &amp; Đỉnh Cao Sự Nghiệp</h3>
-              <p class="article-excerpt">
+
+            <div class="ks-card__body">
+              <h2 class="ks-card__title">Nhà 10 (Midheaven) — La Bàn Danh Vọng &amp; Đỉnh Cao Sự Nghiệp</h2>
+              <p class="ks-card__excerpt">
                 Đỉnh Nhà 10 (MC) cho biết bạn muốn được xã hội công nhận như thế nào, dấu ấn di sản bạn muốn để lại và những cơ hội thăng tiến lớn trong cuộc đời.
               </p>
             </div>
-            <div>
-              <div class="article-key-takeaways">
-                <strong>Điểm mấu chốt:</strong>
-                <ul>
-                  <li>Dấu hiệu ở MC tiết lộ hình tượng người dẫn đầu.</li>
-                  <li>Hành tinh tọa thủ tại Nhà 10 là trợ lực mạnh mẽ cho sự nghiệp.</li>
-                </ul>
-              </div>
-              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
-                ✦ Hồ sơ lưu trữ: #CareerMC #House10
-              </span>
+
+            <div class="ks-card__takeaways">
+              <span class="ks-card__takeaways-label">✦ Điểm mấu chốt</span>
+              <ul>
+                <li>Dấu hiệu ở MC tiết lộ hình tượng người dẫn đầu.</li>
+                <li>Hành tinh tọa thủ tại Nhà 10 là trợ lực mạnh mẽ cho sự nghiệp.</li>
+              </ul>
+            </div>
+
+            <span class="ks-card__tags">#CareerMC · #House10</span>
+
+            <div class="ks-card__foot">
+              <button type="button" class="ks-copy-btn" data-copy-slug="nha-10-midheaven" title="Sao chép đường dẫn riêng của bài viết này">
+                🔗 SAO CHÉP LINK
+              </button>
+              <a href="/tram-kien-thuc.html?bai=nha-10-midheaven" class="ks-card__read-btn" data-open-slug="nha-10-midheaven">
+                XEM THÊM <i aria-hidden="true">→</i>
+              </a>
             </div>
           </article>
 
-          <!-- Bài 3: Góc Chiếu Hành Tinh -->
-          <article class="clipping-article-card" data-cat="aspects">
-            <div class="torn-paper-edge-top"></div>
-            <div class="article-postal-stamp">
-              <span>ASPECTS</span>
-              <strong>03</strong>
+          <!-- Bài 03: Góc Chiếu Thiên Thể -->
+          <article class="ks-card rp-reveal" data-cat="aspects" data-article-id="tam-hop-va-vuong-goc" tabindex="0">
+            <div class="ks-card__head">
+              <div class="ks-card__badge-group">
+                <span class="ks-card__glyph" aria-hidden="true">△</span>
+                <div>
+                  <span class="ks-card__cat">Góc Chiếu Thiên Thể</span>
+                </div>
+              </div>
+              <span class="ks-card__code">#03</span>
             </div>
-            <div>
-              <span class="article-category-tag">Góc Chiếu Thiên Thể</span>
-              <h3 class="article-headline">Tam Hợp (Trine) &amp; Vuông Góc (Square): Dòng Chảy &amp; Đòn Bẩy</h3>
-              <p class="article-excerpt">
+
+            <div class="ks-card__body">
+              <h2 class="ks-card__title">Tam Hợp (Trine) &amp; Vuông Góc (Square): Dòng Chảy &amp; Đòn Bẩy</h2>
+              <p class="ks-card__excerpt">
                 Góc tam hợp 120° mang đến tài năng bẩm sinh nhưng dễ khiến ta lười biếng, trong khi góc vuông 90° tạo áp lực nhưng chính là đòn bẩy lớn nhất tạo nên sự chuyển mình.
               </p>
             </div>
-            <div>
-              <div class="article-key-takeaways">
-                <strong>Điểm mấu chốt:</strong>
-                <ul>
-                  <li>Áp lực của góc vuông hóa thành thành tựu bền vững.</li>
-                  <li>Góc tam hợp là năng khiếu tự nhiên cần được kích hoạt.</li>
-                </ul>
-              </div>
-              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
-                ✦ Hồ sơ lưu trữ: #Aspects #TrineSquare
-              </span>
+
+            <div class="ks-card__takeaways">
+              <span class="ks-card__takeaways-label">✦ Điểm mấu chốt</span>
+              <ul>
+                <li>Áp lực của góc vuông hóa thành thành tựu bền vững.</li>
+                <li>Góc tam hợp là năng khiếu tự nhiên cần được kích hoạt.</li>
+              </ul>
+            </div>
+
+            <span class="ks-card__tags">#Aspects · #TrineSquare</span>
+
+            <div class="ks-card__foot">
+              <button type="button" class="ks-copy-btn" data-copy-slug="tam-hop-va-vuong-goc" title="Sao chép đường dẫn riêng của bài viết này">
+                🔗 SAO CHÉP LINK
+              </button>
+              <a href="/tram-kien-thuc.html?bai=tam-hop-va-vuong-goc" class="ks-card__read-btn" data-open-slug="tam-hop-va-vuong-goc">
+                XEM THÊM <i aria-hidden="true">→</i>
+              </a>
             </div>
           </article>
 
-          <!-- Bài 4: Nhập Môn Chiêm Tinh -->
-          <article class="clipping-article-card" data-cat="intro">
-            <div class="torn-paper-edge-top"></div>
-            <div class="article-postal-stamp">
-              <span>INTRO</span>
-              <strong>04</strong>
+          <!-- Bài 04: Nhập Môn Chiêm Tinh -->
+          <article class="ks-card rp-reveal" data-cat="intro" data-article-id="he-nha-placidus-gio-sinh" tabindex="0">
+            <div class="ks-card__head">
+              <div class="ks-card__badge-group">
+                <span class="ks-card__glyph" aria-hidden="true">☉</span>
+                <div>
+                  <span class="ks-card__cat">Nhập Môn Chiêm Tinh</span>
+                </div>
+              </div>
+              <span class="ks-card__code">#04</span>
             </div>
-            <div>
-              <span class="article-category-tag">Nhập Môn Chiêm Tinh</span>
-              <h3 class="article-headline">Hệ Nhà Placidus &amp; Tropical Astrology: Tại Sao Giờ Sinh Lại Quyết Định?</h3>
-              <p class="article-excerpt">
+
+            <div class="ks-card__body">
+              <h2 class="ks-card__title">Hệ Nhà Placidus &amp; Tropical Astrology: Tại Sao Giờ Sinh Lại Quyết Định?</h2>
+              <p class="ks-card__excerpt">
                 Chỉ lệch 4 phút trong giờ sinh, cung mọc và đỉnh 12 nhà đã dịch chuyển 1 độ. Đó là lý do bản đồ sao của những người sinh cùng ngày vẫn hoàn toàn khác biệt.
               </p>
             </div>
-            <div>
-              <div class="article-key-takeaways">
-                <strong>Điểm mấu chốt:</strong>
-                <ul>
-                  <li>Giờ sinh chính xác trên giấy khai sinh là chìa khóa mở lá số.</li>
-                  <li>Hệ Tropical dựa trên điểm phân mặt trời, phản ánh bốn mùa luân chuyển.</li>
-                </ul>
-              </div>
-              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
-                ✦ Hồ sơ lưu trữ: #Placidus #SwissEphemeris
-              </span>
+
+            <div class="ks-card__takeaways">
+              <span class="ks-card__takeaways-label">✦ Điểm mấu chốt</span>
+              <ul>
+                <li>Giờ sinh chính xác trên giấy khai sinh là chìa khóa mở lá số.</li>
+                <li>Hệ Tropical dựa trên điểm phân mặt trời, phản ánh bốn mùa luân chuyển.</li>
+              </ul>
+            </div>
+
+            <span class="ks-card__tags">#Placidus · #SwissEphemeris</span>
+
+            <div class="ks-card__foot">
+              <button type="button" class="ks-copy-btn" data-copy-slug="he-nha-placidus-gio-sinh" title="Sao chép đường dẫn riêng của bài viết này">
+                🔗 SAO CHÉP LINK
+              </button>
+              <a href="/tram-kien-thuc.html?bai=he-nha-placidus-gio-sinh" class="ks-card__read-btn" data-open-slug="he-nha-placidus-gio-sinh">
+                XEM THÊM <i aria-hidden="true">→</i>
+              </a>
             </div>
           </article>
 
-          <!-- Bài 5: 12 Cung Hoàng Đạo -->
-          <article class="clipping-article-card" data-cat="zodiac">
-            <div class="torn-paper-edge-top"></div>
-            <div class="article-postal-stamp">
-              <span>ZODIAC</span>
-              <strong>05</strong>
+          <!-- Bài 05: 12 Cung Hoàng Đạo -->
+          <article class="ks-card rp-reveal" data-cat="zodiac" data-article-id="bo-cap-kha-nang-tai-sinh" tabindex="0">
+            <div class="ks-card__head">
+              <div class="ks-card__badge-group">
+                <span class="ks-card__glyph" aria-hidden="true">♏</span>
+                <div>
+                  <span class="ks-card__cat">12 Cung Hoàng Đạo</span>
+                </div>
+              </div>
+              <span class="ks-card__code">#05</span>
             </div>
-            <div>
-              <span class="article-category-tag">12 Cung Hoàng Đạo</span>
-              <h3 class="article-headline">Bọ Cạp (Scorpio) &amp; Khả Năng Tái Sinh Từ Đống Tro Tàn</h3>
-              <p class="article-excerpt">
+
+            <div class="ks-card__body">
+              <h2 class="ks-card__title">Bọ Cạp (Scorpio) &amp; Khả Năng Tái Sinh Từ Đống Tro Tàn</h2>
+              <p class="ks-card__excerpt">
                 Dưới sự bảo trợ của Diêm Vương Tinh (Pluto), Bọ Cạp đại diện cho sức mạnh chuyển hóa nội tâm, khả năng nhìn thấu bản chất vấn đề và lòng kiên định không gì lay chuyển.
               </p>
             </div>
-            <div>
-              <div class="article-key-takeaways">
-                <strong>Điểm mấu chốt:</strong>
-                <ul>
-                  <li>Khả năng chữa lành sâu sắc cho bản thân và người khác.</li>
-                  <li>Học cách buông bỏ kiểm soát để tái sinh trọn vẹn.</li>
-                </ul>
-              </div>
-              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
-                ✦ Hồ sơ lưu trữ: #Scorpio #Transformation
-              </span>
+
+            <div class="ks-card__takeaways">
+              <span class="ks-card__takeaways-label">✦ Điểm mấu chốt</span>
+              <ul>
+                <li>Khả năng chữa lành sâu sắc cho bản thân và người khác.</li>
+                <li>Học cách buông bỏ kiểm soát để tái sinh trọn vẹn.</li>
+              </ul>
+            </div>
+
+            <span class="ks-card__tags">#Scorpio · #Transformation</span>
+
+            <div class="ks-card__foot">
+              <button type="button" class="ks-copy-btn" data-copy-slug="bo-cap-kha-nang-tai-sinh" title="Sao chép đường dẫn riêng của bài viết này">
+                🔗 SAO CHÉP LINK
+              </button>
+              <a href="/tram-kien-thuc.html?bai=bo-cap-kha-nang-tai-sinh" class="ks-card__read-btn" data-open-slug="bo-cap-kha-nang-tai-sinh">
+                XEM THÊM <i aria-hidden="true">→</i>
+              </a>
             </div>
           </article>
 
-          <!-- Bài 6: Nhập Môn Chiêm Tinh -->
-          <article class="clipping-article-card" data-cat="intro">
-            <div class="torn-paper-edge-top"></div>
-            <div class="article-postal-stamp">
-              <span>INTRO</span>
-              <strong>06</strong>
+          <!-- Bài 06: Nhập Môn Chiêm Tinh -->
+          <article class="ks-card rp-reveal" data-cat="intro" data-article-id="nghich-hanh-retrograde-la-gi" tabindex="0">
+            <div class="ks-card__head">
+              <div class="ks-card__badge-group">
+                <span class="ks-card__glyph" aria-hidden="true">℞</span>
+                <div>
+                  <span class="ks-card__cat">Nhập Môn Chiêm Tinh</span>
+                </div>
+              </div>
+              <span class="ks-card__code">#06</span>
             </div>
-            <div>
-              <span class="article-category-tag">Nhập Môn Chiêm Tinh</span>
-              <h3 class="article-headline">Nghịch Hành (Retrograde) Là Gì? Đừng Lo Lắng, Đó Là Cơ Hội Tự Soi Rọi</h3>
-              <p class="article-excerpt">
+
+            <div class="ks-card__body">
+              <h2 class="ks-card__title">Nghịch Hành (Retrograde) Là Gì? Đừng Lo Lắng, Đó Là Cơ Hội Tự Soi Rọi</h2>
+              <p class="ks-card__excerpt">
                 Nghịch hành thực chất là hiện tượng ảo giác quang học từ góc nhìn Trái Đất. Trong chiêm tinh học, đây là khoảng thời gian vũ trụ mời gọi bạn chậm lại, xem xét và tái thiết kế cuộc sống.
               </p>
             </div>
-            <div>
-              <div class="article-key-takeaways">
-                <strong>Điểm mấu chốt:</strong>
-                <ul>
-                  <li>Tiền tố "Re": Review, Reflect, Recharge, Realign.</li>
-                  <li>Không phải điềm xấu mà là nhịp thở cần thiết của tự nhiên.</li>
-                </ul>
-              </div>
-              <span class="sub-script" style="color: var(--mauve-orchid); font-size: 0.82rem; font-weight: bold;">
-                ✦ Hồ sơ lưu trữ: #Retrograde #Mindfulness
-              </span>
+
+            <div class="ks-card__takeaways">
+              <span class="ks-card__takeaways-label">✦ Điểm mấu chốt</span>
+              <ul>
+                <li>Tiền tố "Re": Review, Reflect, Recharge, Realign.</li>
+                <li>Không phải điềm xấu mà là nhịp thở cần thiết của tự nhiên.</li>
+              </ul>
+            </div>
+
+            <span class="ks-card__tags">#Retrograde · #Mindfulness</span>
+
+            <div class="ks-card__foot">
+              <button type="button" class="ks-copy-btn" data-copy-slug="nghich-hanh-retrograde-la-gi" title="Sao chép đường dẫn riêng của bài viết này">
+                🔗 SAO CHÉP LINK
+              </button>
+              <a href="/tram-kien-thuc.html?bai=nghich-hanh-retrograde-la-gi" class="ks-card__read-btn" data-open-slug="nghich-hanh-retrograde-la-gi">
+                XEM THÊM <i aria-hidden="true">→</i>
+              </a>
             </div>
           </article>
 
         </div>
+
+        <!-- Trạng thái trống khi không có kết quả khớp -->
+        <div class="ks-empty" id="ksEmptyState" hidden>
+          <span class="ks-empty__glyph" aria-hidden="true">✦</span>
+          <h3>Chưa Tìm Thấy Bài Viết Phù Hợp</h3>
+          <p>Không có bài viết nào khớp với từ khóa hoặc chuyên mục đang chọn. Bạn hãy thử từ khóa khác hoặc hiển thị lại toàn bộ bài viết nhé.</p>
+          <button type="button" class="ks-empty__reset" id="ksResetFilterBtn">↻ HIỂN THỊ TẤT CẢ BÀI VIẾT</button>
+        </div>
+      </section>
+
+      <!-- 4. DẢI CALL TO ACTION ĐỒNG BỘ WEBSITE CHÍNH -->
+      <section class="gc-cta-banner ks-cta-banner rp-reveal" aria-label="Khám phá bản đồ sao cá nhân">
+        <div class="gc-cta-banner__text">
+          <span class="gc-cta-banner__tag">✦ TỪ KIẾN THỨC ĐẾN LÁ SỐ THỰC TẾ CỦA RIÊNG BẠN</span>
+          <h3>Áp dụng ngay kiến thức chiêm tinh vào Bản Đồ Sao Placidus cá nhân.</h3>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+          <a href="/ban-do-sao.html" class="gc-cta-banner__btn" style="text-decoration: none;">
+            <span>☉ TRA CỨU BẢN ĐỒ SAO</span>
+          </a>
+          <a href="/dang-ky.html" class="gc-cta-banner__btn" style="text-decoration: none; background: rgba(25, 181, 255, 0.18); color: #FFFFFF; border: 1px solid rgba(25, 181, 255, 0.45);">
+            <span>✦ ĐĂNG KÝ LUẬN GIẢI THỦ CÔNG</span>
+          </a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- BẢNG FOOTER CURTAIN REVEAL ĐỒNG BỘ VỚI TRANG CHỦ -->
+  <footer class="gc-reveal-footer" id="gcRevealFooter" aria-label="Thông tin chân trang The Astrolish">
+    <div class="gc-footer-panel" id="gcFooterPanel">
+      <div class="gc-footer-top">
+        <div class="gc-footer-group gc-footer-group--nav">
+          <span class="gc-footer-group__title">ĐIỀU HƯỚNG THIÊN HÀ</span>
+          <div class="gc-footer-nav-row">
+            <a href="/" class="gc-footer-link">☉ Trạm Chính</a>
+            <a href="/nghich-hanh.html" class="gc-footer-link">℞ Chu Kỳ Nghịch Hành</a>
+            <a href="/tram-kien-thuc.html" class="gc-footer-link">⌬ Trạm Kiến Thức</a>
+            <a href="/ban-do-sao.html" class="gc-footer-link">✦ Bản Đồ Sao Cá Nhân</a>
+            <a href="/dang-ky.html" class="gc-footer-link">★ Đăng Ký Giải Mã</a>
+          </div>
+        </div>
+
+        <div class="gc-footer-group gc-footer-group--specs">
+          <span class="gc-footer-group__title">HỆ THỐNG THIÊN VĂN</span>
+          <div class="gc-footer-specs-row">
+            <span class="gc-footer-meta">Tropical Western</span>
+            <span class="gc-footer-sep">·</span>
+            <span class="gc-footer-meta">Placidus 12 Houses</span>
+            <span class="gc-footer-sep">·</span>
+            <span class="gc-footer-meta">Swiss Ephemeris WASM</span>
+          </div>
+        </div>
       </div>
-    </section>
 
-    <!-- Footer -->
-    <footer class="site-footer-slide" style="width: 100%; border-top: 1px solid rgba(37,78,53,0.1); padding: 3rem 0; margin-top: auto;">
-      <div class="container footer-grid">
-        <div class="footer-brand">
-          <h2 class="footer-brand__title"><em>THE ASTROLISH</em></h2>
-          <p class="footer-brand__tagline">“Chúc cho những ước mơ dịu dàng luôn tìm được đường <em>đến với bạn</em> ★”</p>
-          <p class="footer-brand__copy">© 2026 The Astrolish Studio · Ký Họa &amp; Giải Mã Bản Đồ Sao Thủ Công.</p>
-        </div>
-        <div class="footer-links">
-          <h4>Lật Mở Các Trang</h4>
-          <a href="/index.html">Trang Chủ</a>
-          <a href="/thong-diep-hom-nay.html">Thông Điệp Hôm Nay</a>
-          <a href="/tram-kien-thuc.html">Trạm Kiến Thức</a>
-          <a href="/dang-ky.html">Đăng Ký</a>
-        </div>
-        <div class="footer-specs">
-          <h4>Phương Pháp Chiêm Tinh</h4>
-          <p>Hệ Hoàng Đạo: Tropical (Phương Tây)</p>
-          <p>Hệ Thống Nhà: Placidus Houses</p>
-          <p>Thuật Toán: Swiss Ephemeris WASM</p>
+      <div class="gc-footer-giant-word" aria-hidden="true">
+        <span>T</span><span>H</span><span>E</span><span class="is-space">&nbsp;</span><span>A</span><span>S</span><span>T</span><span>R</span><span>O</span><span>L</span><span>I</span><span>S</span><span>H</span>
+      </div>
+
+      <div class="gc-footer-bottom">
+        <span>© 2026 THE ASTROLISH</span>
+        <span>ALL RIGHTS RESERVED</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- KHUNG ĐỌC BÀI VIẾT CHI TIẾT (ĐỒNG BỘ VỚI ĐƯỜNG DẪN RIÊNG ?bai=...) -->
+  <div class="gc-modal" id="ksReaderModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="ksReaderTitle">
+    <div class="gc-modal__box ks-reader-box">
+      <button class="gc-modal__close" id="ksReaderClose" type="button" aria-label="Đóng bài viết">✕</button>
+
+      <div class="ks-reader__meta-top">
+        <span class="ks-reader__pill ks-reader__pill--gold" id="ksReaderCode">#01</span>
+        <span class="ks-reader__pill" id="ksReaderCat">12 Cung Hoàng Đạo</span>
+      </div>
+
+      <h2 class="ks-reader__title" id="ksReaderTitle">Tiêu đề bài viết</h2>
+      <p class="ks-reader__lead" id="ksReaderLead"></p>
+
+      <div class="ks-reader__content" id="ksReaderBody"></div>
+
+      <div class="ks-reader__takeaways">
+        <strong>✦ GHI NHỚ ỨNG DỤNG THỰC TIỄN</strong>
+        <ul id="ksReaderTakeaways"></ul>
+      </div>
+
+      <div class="ks-reader__footer">
+        <span class="ks-reader__tags" id="ksReaderTags"></span>
+        <div class="ks-reader__actions">
+          <button type="button" class="ks-reader__btn ks-reader__btn--secondary" id="ksReaderCopyBtn">
+            <span>🔗 SAO CHÉP LINK BÀI VIẾT</span>
+          </button>
+          <a href="/ban-do-sao.html" class="ks-reader__btn" id="ksReaderActionLink">
+            <span>✦ ĐỐI CHIẾU LÁ SỐ CỦA BẠN</span>
+          </a>
         </div>
       </div>
-    </footer>
+    </div>
+  </div>
 
-  </main>
-
-  <script type="module" src="/app.js"></script>
+  <script src="/tram-kien-thuc.js"></script>
 </body>
 </html>
-
