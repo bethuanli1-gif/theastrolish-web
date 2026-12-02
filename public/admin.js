@@ -348,9 +348,44 @@ async function pushLocalDataToFirestore() {
     ]);
 
     const remoteOrderCodes = new Set();
+    const ordersByEmail = new Map();
+    const addOrderToEmailBucket = (ordObj, docIdVal = '') => {
+      if (!ordObj || (!ordObj.invoiceCode && !docIdVal)) return;
+      const emails = [ordObj.ownerEmail, ordObj.email]
+        .map((e) => String(e || '').trim().toLowerCase())
+        .filter((e) => isValidEmailStr(e));
+      const cleanSnap = {
+        docId: docIdVal || ordObj.docId || '',
+        invoiceCode: ordObj.invoiceCode || docIdVal,
+        fullName: ordObj.fullName || 'Khách',
+        email: (ordObj.email || '').toLowerCase(),
+        phone: ordObj.phone || '',
+        birthDate: ordObj.birthDate || '',
+        birthTime: ordObj.birthTime || '',
+        birthPlace: ordObj.birthPlace || '',
+        coordSummary: ordObj.coordSummary || '',
+        note: ordObj.note || '',
+        addons: Array.isArray(ordObj.addons) ? ordObj.addons : [],
+        grandTotal: Number(ordObj.grandTotal || 399000),
+        status: ordObj.status || 'pending',
+        paymentReportedByCustomer: !!ordObj.paymentReportedByCustomer,
+        createdDateText: ordObj.createdDateText || '',
+        createdAtMs: Number(ordObj.createdAtMs || Date.now())
+      };
+      new Set(emails).forEach((em) => {
+        const list = ordersByEmail.get(em) || [];
+        if (!list.some((x) => x.invoiceCode === cleanSnap.invoiceCode)) {
+          list.push(cleanSnap);
+          ordersByEmail.set(em, list);
+        }
+      });
+    };
+
     remoteRegSnap.forEach((d) => {
-      const code = d.data()?.invoiceCode || d.id;
+      const data = d.data() || {};
+      const code = data.invoiceCode || d.id;
       if (code) remoteOrderCodes.add(code);
+      addOrderToEmailBucket(data, d.id);
     });
 
     const remoteUsersMap = new Map();
@@ -373,6 +408,7 @@ async function pushLocalDataToFirestore() {
         const docRef = await addDoc(collection(db, 'registrations'), cleanDoc);
         updatedLocalOrders[i] = { ...ord, docId: docRef.id, syncedToFirestore: true };
         remoteOrderCodes.add(code);
+        addOrderToEmailBucket(updatedLocalOrders[i], docRef.id);
         ordersPushed++;
       } catch (err) {
         errors.push(`Đơn ${code}: ${err?.code || err?.message}`);
@@ -380,23 +416,36 @@ async function pushLocalDataToFirestore() {
     }
     saveLocalRegistrations(updatedLocalOrders);
 
-    // 2) Đẩy toàn bộ tài khoản khách hàng & lá số trong localStorage lên Firestore (không ghi đè role)
-    let localUsers = [];
+    // 2) Đẩy toàn bộ tài khoản khách hàng, lá số và đơn hàng tương ứng lên users/{email} (không ghi đè role)
+    const localUsersMap = new Map();
     try {
       const raw = JSON.parse(localStorage.getItem('astrolish_accounts_v1') || '[]');
-      if (Array.isArray(raw)) localUsers = raw;
+      if (Array.isArray(raw)) {
+        raw.forEach((u) => {
+          const em = (u?.email || '').trim().toLowerCase();
+          if (isValidEmailStr(em)) localUsersMap.set(em, u);
+        });
+      }
     } catch (_) {}
 
-    for (const u of localUsers) {
-      const emailKey = (u?.email || '').trim().toLowerCase();
+    const allCandidateEmails = new Set([
+      ...localUsersMap.keys(),
+      ...remoteUsersMap.keys()
+    ]);
+
+    for (const emailKey of allCandidateEmails) {
       if (!isValidEmailStr(emailKey)) {
         usersSkipped++;
         continue;
       }
 
+      const u = localUsersMap.get(emailKey) || {};
       const existingRemote = remoteUsersMap.get(emailKey);
       const localCharts = Array.isArray(u.charts) ? u.charts : [];
-      const localUserOrders = Array.isArray(u.orders) ? u.orders : [];
+      const localUserOrders = [
+        ...(Array.isArray(u.orders) ? u.orders : []),
+        ...(ordersByEmail.get(emailKey) || [])
+      ];
 
       if (existingRemote) {
         const isTargetAdmin = existingRemote.role === 'admin';

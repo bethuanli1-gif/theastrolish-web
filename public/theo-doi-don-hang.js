@@ -3,7 +3,17 @@
    Hiển thị thông tin khách hàng đã gửi đăng ký & trạng thái giải mã
    ========================================================================== */
 
-import { db, doc, getDoc } from './firebase-config.js';
+import {
+  auth,
+  db,
+  doc,
+  getDoc,
+  getDocs,
+  collection,
+  query,
+  where,
+  onAuthStateChanged
+} from './firebase-config.js';
 
 (function () {
   'use strict';
@@ -271,19 +281,95 @@ import { db, doc, getDoc } from './firebase-config.js';
     }
   }
 
-  /* ---------- 4. Đồng bộ trạng thái mới nhất từ Firestore nếu có quyền đọc ---------- */
+  /* ---------- 4. Đồng bộ trạng thái mới nhất từ Firestore sau khi Auth sẵn sàng ---------- */
+  function mergeAndCacheOrders(ordersList) {
+    if (!Array.isArray(ordersList) || !ordersList.length) return;
+    try {
+      const prev = loadLocalRegistrations();
+      const map = new Map();
+      prev.forEach((o) => {
+        if (o && (o.invoiceCode || o.docId)) map.set(o.invoiceCode || o.docId, o);
+      });
+      ordersList.forEach((o) => {
+        if (o && (o.invoiceCode || o.docId)) {
+          const key = o.invoiceCode || o.docId;
+          map.set(key, { ...(map.get(key) || {}), ...o });
+        }
+      });
+      localStorage.setItem(LOCAL_REGISTRATIONS_KEY, JSON.stringify(Array.from(map.values())));
+    } catch (_) {}
+  }
+
   async function trySyncFromFirestore(order, docIdParam) {
     const targetDocId = docIdParam || order?.docId;
-    if (!targetDocId) return;
+    if (!targetDocId) return null;
     try {
       const snap = await getDoc(doc(db, 'registrations', targetDocId));
       if (snap.exists()) {
-        const remote = snap.data();
-        renderOrder({
-          ...order,
-          ...remote,
-          docId: snap.id
+        const remote = { ...(order || {}), ...snap.data(), docId: snap.id };
+        mergeAndCacheOrders([remote]);
+        renderOrder(remote);
+        return remote;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function loadRemoteOrdersForSignedInUser(fbUser, codeQuery, idQuery) {
+    if (!fbUser || !fbUser.email) return;
+    const emailKey = fbUser.email.toLowerCase();
+    try {
+      const tasks = [
+        getDoc(doc(db, 'users', emailKey)).catch(() => null),
+        getDocs(query(collection(db, 'registrations'), where('ownerEmail', '==', emailKey))).catch(() => null)
+      ];
+      if (fbUser.uid) {
+        tasks.push(
+          getDocs(query(collection(db, 'registrations'), where('ownerUid', '==', fbUser.uid))).catch(() => null)
+        );
+      }
+
+      const [userSnap, byEmailSnap, byUidSnap] = await Promise.all(tasks);
+      const map = new Map();
+
+      if (userSnap && userSnap.exists()) {
+        const d = userSnap.data() || {};
+        if (Array.isArray(d.orders)) {
+          d.orders.forEach((o) => {
+            if (o && (o.invoiceCode || o.docId)) map.set(o.invoiceCode || o.docId, o);
+          });
+        }
+      }
+
+      [byEmailSnap, byUidSnap].forEach((snap) => {
+        if (!snap) return;
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          const key = data.invoiceCode || docSnap.id;
+          map.set(key, { ...(map.get(key) || {}), ...data, docId: docSnap.id });
         });
+      });
+
+      const remoteList = Array.from(map.values()).sort(
+        (a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0)
+      );
+      if (!remoteList.length) return;
+
+      mergeAndCacheOrders(remoteList);
+
+      const q = String(codeQuery || idQuery || '').trim().toLowerCase();
+      let picked = null;
+      if (q) {
+        const normalizedCode = q.startsWith('#') ? q : `#${q}`;
+        picked = remoteList.find(
+          (item) =>
+            (item.invoiceCode && (item.invoiceCode.toLowerCase() === q || item.invoiceCode.toLowerCase() === normalizedCode)) ||
+            (item.docId && item.docId.toLowerCase() === q)
+        );
+      }
+      if (!picked) picked = remoteList[0];
+      if (picked) {
+        renderOrder(picked);
       }
     } catch (_) {}
   }
@@ -338,7 +424,14 @@ import { db, doc, getDoc } from './firebase-config.js';
 
   const initialOrder = findOrderLocally(codeParam || idParam);
   renderOrder(initialOrder);
-  trySyncFromFirestore(initialOrder, idParam);
+
+  onAuthStateChanged(auth, async (fbUser) => {
+    if (!fbUser) return;
+    const syncedById = await trySyncFromFirestore(initialOrder, idParam);
+    if (!syncedById) {
+      await loadRemoteOrdersForSignedInUser(fbUser, codeParam, idParam);
+    }
+  });
 
   const lookupForm = $('otLookupForm');
   if (lookupForm) {

@@ -9,11 +9,42 @@
   const MONO = '\uFE0E';
   const $ = (id) => document.getElementById(id);
 
+  function normalizePlaceKey(place) {
+    return String(place || '')
+      .replace(/,\s*việt nam/i, '')
+      .replace(/^(tp\.?|thành phố)\s*/i, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function normalizeDateKey(dateStr) {
+    const raw = String(dateStr || '').trim();
+    if (!raw) return '';
+    const dmy = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dmy) {
+      return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    }
+    const ymd = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (ymd) {
+      return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+    }
+    return raw;
+  }
+
+  function normalizeTimeKey(timeStr) {
+    const raw = String(timeStr || '').trim();
+    const hm = raw.match(/^(\d{1,2}):(\d{1,2})/);
+    if (hm) {
+      return `${hm[1].padStart(2, '0')}:${hm[2].padStart(2, '0')}`;
+    }
+    return raw;
+  }
+
   function findMatchingOrderForPayload(payload) {
     if (!payload) return null;
     const targetDate = `${String(payload.year || '').padStart(4, '0')}-${String(payload.month || '').padStart(2, '0')}-${String(payload.day || '').padStart(2, '0')}`;
     const targetTime = `${String(payload.hour ?? '').padStart(2, '0')}:${String(payload.minute ?? '').padStart(2, '0')}`;
-    const targetPlace = String(payload.placeName || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+    const targetPlace = normalizePlaceKey(payload.placeName);
 
     const candidates = [];
     try {
@@ -45,9 +76,9 @@
     return (
       candidates.find((ord) => {
         if (!ord || !ord.invoiceCode || ord.status === 'cancelled') return false;
-        const ordDate = String(ord.birthDate || '').trim();
-        const ordTime = String(ord.birthTime || '').trim();
-        const ordPlace = String(ord.birthPlace || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+        const ordDate = normalizeDateKey(ord.birthDate);
+        const ordTime = normalizeTimeKey(ord.birthTime);
+        const ordPlace = normalizePlaceKey(ord.birthPlace);
         const sameDateTime = ordDate === targetDate && ordTime === targetTime;
         if (!sameDateTime) return false;
         return !ordPlace || !targetPlace || ordPlace === targetPlace;
@@ -511,6 +542,7 @@
         : '<div class="rp-loading">Không tìm thấy góc hợp chính nào.</div>';
     }
 
+    applyOrderContextToCtas(getActiveOrderContext(activePayload));
     observeScrollReveals();
   }
 
@@ -1416,29 +1448,103 @@
     } catch (_) {}
   }
 
-  async function syncRemoteOrdersForActiveUser() {
-    const user = getActiveUser();
-    if (!user || !user.email) return;
+  async function fetchAndApplyOrdersForFirebaseUser(fb, fbUser) {
+    if (!fb || !fb.db || !fbUser?.email) return;
+    const emailKey = fbUser.email.toLowerCase();
     try {
-      const fb = await waitForFirebase(2500);
-      if (!fb || !fb.db || !fb.getDoc) return;
-      const snap = await fb.getDoc(fb.doc(fb.db, 'users', user.email.toLowerCase()));
-      if (!snap.exists()) return;
-      const d = snap.data() || {};
-      if (!Array.isArray(d.orders) || !d.orders.length) return;
+      const tasks = [
+        fb.getDoc(fb.doc(fb.db, 'users', emailKey)).catch(() => null)
+      ];
+      if (fb.query && fb.where && fb.getDocs) {
+        tasks.push(
+          fb
+            .getDocs(fb.query(fb.collection(fb.db, 'registrations'), fb.where('ownerEmail', '==', emailKey)))
+            .catch(() => null)
+        );
+        if (fbUser.uid) {
+          tasks.push(
+            fb
+              .getDocs(fb.query(fb.collection(fb.db, 'registrations'), fb.where('ownerUid', '==', fbUser.uid)))
+              .catch(() => null)
+          );
+        }
+      }
 
-      // Lưu đồng bộ mảng orders về localStorage để nhận diện đơn ngay lập tức
+      const [userSnap, regByEmailSnap, regByUidSnap] = await Promise.all(tasks);
+      const orderMap = new Map();
+
+      if (userSnap && userSnap.exists()) {
+        const d = userSnap.data() || {};
+        if (Array.isArray(d.orders)) {
+          d.orders.forEach((o) => {
+            if (o && (o.invoiceCode || o.docId)) {
+              orderMap.set(o.invoiceCode || o.docId, o);
+            }
+          });
+        }
+      }
+
+      [regByEmailSnap, regByUidSnap].forEach((snap) => {
+        if (!snap) return;
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          const key = data.invoiceCode || docSnap.id;
+          const prev = orderMap.get(key) || {};
+          orderMap.set(key, { ...prev, ...data, docId: docSnap.id });
+        });
+      });
+
+      const remoteOrders = Array.from(orderMap.values());
+      if (!remoteOrders.length) return;
+
+      // Lưu đồng bộ vào cả astrolish_accounts_v1 và astrolish_registrations_v1 để tab Ẩn danh nhận diện tức thì
       const accs = loadLocalAccounts();
-      const idx = accs.findIndex((a) => a.email && a.email.toLowerCase() === user.email.toLowerCase());
+      const idx = accs.findIndex((a) => a.email && a.email.toLowerCase() === emailKey);
       if (idx !== -1) {
-        accs[idx].orders = d.orders;
+        accs[idx].orders = remoteOrders;
+        saveLocalAccounts(accs);
+      } else {
+        accs.unshift({
+          uid: fbUser.uid || '',
+          name: fbUser.displayName || emailKey.split('@')[0],
+          email: emailKey,
+          role: 'customer',
+          registeredVia: 'web',
+          charts: [],
+          orders: remoteOrders
+        });
         saveLocalAccounts(accs);
       }
+
+      try {
+        const prevReg = JSON.parse(localStorage.getItem('astrolish_registrations_v1') || '[]');
+        const mergedRegMap = new Map();
+        (Array.isArray(prevReg) ? prevReg : []).forEach((r) => {
+          if (r && (r.invoiceCode || r.docId)) mergedRegMap.set(r.invoiceCode || r.docId, r);
+        });
+        remoteOrders.forEach((r) => {
+          const key = r.invoiceCode || r.docId;
+          mergedRegMap.set(key, { ...(mergedRegMap.get(key) || {}), ...r });
+        });
+        localStorage.setItem('astrolish_registrations_v1', JSON.stringify(Array.from(mergedRegMap.values())));
+      } catch (_) {}
 
       const orderCtx = getActiveOrderContext(getQueryPayload());
       if (orderCtx.isFromOrder) {
         applyOrderContextToCtas(orderCtx);
       }
+    } catch (_) {}
+  }
+
+  async function syncRemoteOrdersForActiveUser() {
+    try {
+      const fb = await waitForFirebase(3500);
+      if (!fb || !fb.auth || !fb.onAuthStateChanged) return;
+      fb.onAuthStateChanged(fb.auth, (fbUser) => {
+        if (fbUser && fbUser.email) {
+          fetchAndApplyOrdersForFirebaseUser(fb, fbUser);
+        }
+      });
     } catch (_) {}
   }
 

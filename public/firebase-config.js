@@ -16,7 +16,9 @@ import {
   setDoc,
   doc, 
   updateDoc, 
-  deleteDoc, 
+  deleteDoc,
+  query,
+  where,
   serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
@@ -143,6 +145,8 @@ window.AstrolishFirebase = {
   doc,
   updateDoc,
   deleteDoc,
+  query,
+  where,
   serverTimestamp,
   showAuthLoading,
   hideAuthLoading,
@@ -165,7 +169,9 @@ export {
   setDoc,
   doc, 
   updateDoc, 
-  deleteDoc, 
+  deleteDoc,
+  query,
+  where,
   serverTimestamp,
   showAuthLoading,
   hideAuthLoading,

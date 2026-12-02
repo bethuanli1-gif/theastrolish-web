@@ -421,7 +421,115 @@
   }
 
   function normalizeBirthPlaceKey(place) {
-    return String(place || '').replace(/,\s*việt nam/i, '').trim().toLowerCase();
+    return String(place || '')
+      .replace(/,\s*việt nam/i, '')
+      .replace(/^(tp\.?|thành phố)\s*/i, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function normalizeDateKey(dateStr) {
+    const raw = String(dateStr || '').trim();
+    if (!raw) return '';
+    const dmy = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dmy) {
+      return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    }
+    const ymd = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (ymd) {
+      return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+    }
+    return raw;
+  }
+
+  function normalizeTimeKey(timeStr) {
+    const raw = String(timeStr || '').trim();
+    const hm = raw.match(/^(\d{1,2}):(\d{1,2})/);
+    if (hm) {
+      return `${hm[1].padStart(2, '0')}:${hm[2].padStart(2, '0')}`;
+    }
+    return raw;
+  }
+
+  function mergeOrdersList(...lists) {
+    const map = new Map();
+    lists.flat().forEach((ord) => {
+      if (!ord || (!ord.invoiceCode && !ord.docId)) return;
+      const key = ord.invoiceCode || ord.docId;
+      const prev = map.get(key) || {};
+      map.set(key, { ...prev, ...ord, docId: ord.docId || prev.docId || '' });
+    });
+    return Array.from(map.values()).sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+  }
+
+  function persistOrdersToLocalRegistrations(orders) {
+    if (!Array.isArray(orders) || !orders.length) return;
+    try {
+      const prevRaw = localStorage.getItem('astrolish_registrations_v1');
+      const prev = prevRaw ? JSON.parse(prevRaw) : [];
+      const merged = mergeOrdersList(Array.isArray(prev) ? prev : [], orders);
+      localStorage.setItem('astrolish_registrations_v1', JSON.stringify(merged));
+    } catch (_) {}
+  }
+
+  function findMatchingOrderForChart(chartPayload, extraOrders = []) {
+    if (!chartPayload) return null;
+    const targetDate = `${String(chartPayload.year || '').padStart(4, '0')}-${String(chartPayload.month || '').padStart(2, '0')}-${String(chartPayload.day || '').padStart(2, '0')}`;
+    const targetTime = `${String(chartPayload.hour ?? '').padStart(2, '0')}:${String(chartPayload.minute ?? '').padStart(2, '0')}`;
+    const targetPlace = normalizeBirthPlaceKey(chartPayload.placeName);
+
+    const regOrders = [];
+    try {
+      const regRaw = localStorage.getItem('astrolish_registrations_v1');
+      if (regRaw) {
+        const parsed = JSON.parse(regRaw);
+        if (Array.isArray(parsed)) regOrders.push(...parsed);
+      }
+    } catch (_) {}
+
+    const activeUser = getActiveUser();
+    const accs = loadAccounts();
+    const curAcc = accs.find(
+      (a) => a.email && activeUser?.email && a.email.toLowerCase() === activeUser.email.toLowerCase()
+    );
+    const allOrders = mergeOrdersList(regOrders, curAcc?.orders || [], extraOrders || []);
+
+    return (
+      allOrders.find((o) => {
+        if (!o || !o.invoiceCode || o.status === 'cancelled') return false;
+        const oDate = normalizeDateKey(o.birthDate);
+        const oTime = normalizeTimeKey(o.birthTime);
+        if (oDate !== targetDate || oTime !== targetTime) return false;
+        const oPlace = normalizeBirthPlaceKey(o.birthPlace);
+        return !oPlace || !targetPlace || oPlace === targetPlace;
+      }) || null
+    );
+  }
+
+  async function fetchRemoteOrdersForUser(fb, fbUser) {
+    if (!fb || !fb.db || !fb.query || !fb.where || !fb.getDocs || !fbUser?.email) return [];
+    const emailKey = fbUser.email.toLowerCase();
+    const tasks = [
+      fb
+        .getDocs(fb.query(fb.collection(fb.db, 'registrations'), fb.where('ownerEmail', '==', emailKey)))
+        .catch(() => null)
+    ];
+    if (fbUser.uid) {
+      tasks.push(
+        fb
+          .getDocs(fb.query(fb.collection(fb.db, 'registrations'), fb.where('ownerUid', '==', fbUser.uid)))
+          .catch(() => null)
+      );
+    }
+    const snaps = await Promise.all(tasks);
+    const found = [];
+    snaps.forEach((snap) => {
+      if (!snap) return;
+      snap.forEach((docSnap) => {
+        found.push({ ...(docSnap.data() || {}), docId: docSnap.id });
+      });
+    });
+    return mergeOrdersList(found);
   }
 
   function isSameBirthCoord(a, b) {
@@ -605,10 +713,11 @@
       role: defaultRole,
       registeredVia: defaultRole === 'admin' ? 'firebase-console' : 'web',
       createdAt: new Date().toISOString(),
-      charts: localAcc?.charts || []
+      charts: localAcc?.charts || [],
+      orders: Array.isArray(localAcc?.orders) ? localAcc.orders : []
     };
 
-    const applyRemoteSnap = (snap) => {
+    const applyRemoteSnap = (snap, regOrders = []) => {
       if (snap && snap.exists()) {
         const d = snap.data() || {};
         // Chỉ cấp quyền Admin khi document trên Firestore ghi rõ role === 'admin'
@@ -621,6 +730,9 @@
             ? fbUser.displayName || 'Quản Trị Viên'
             : d.name || fallbackName);
 
+        const mergedOrders = mergeOrdersList(Array.isArray(d.orders) ? d.orders : [], regOrders);
+        persistOrdersToLocalRegistrations(mergedOrders);
+
         accObj = {
           uid: fbUser.uid || d.uid || '',
           name: resolvedName,
@@ -629,7 +741,7 @@
           registeredVia: resolvedVia,
           createdAt: d.createdAt || accObj.createdAt,
           charts: Array.isArray(d.charts) ? (resolvedRole === 'admin' ? d.charts : d.charts.slice(0, MAX_CHARTS_PER_USER)) : [],
-          orders: Array.isArray(d.orders) ? d.orders : []
+          orders: mergedOrders
         };
 
         if ((!d.uid && fbUser.uid) || (!d.email) || (preferredName && d.name !== resolvedName)) {
@@ -637,25 +749,31 @@
         }
       } else if (snap && typeof snap.exists === 'function' && !snap.exists()) {
         // FAIL-CLOSED: Chưa có document trên Firestore -> tuyệt đối không tự suy đoán là admin
+        const mergedOrders = mergeOrdersList(accObj.orders || [], regOrders);
+        persistOrdersToLocalRegistrations(mergedOrders);
         accObj.role = 'customer';
         accObj.registeredVia = 'web';
+        accObj.orders = mergedOrders;
       }
       return upsertLocalAccount(accObj) || accObj;
     };
 
     if (fb && fb.db && fb.getDoc) {
       const userRef = fb.doc(fb.db, 'users', emailKey);
-      const getDocPromise = fb.getDoc(userRef);
+      const getDocPromise = Promise.all([
+        fb.getDoc(userRef),
+        fetchRemoteOrdersForUser(fb, fbUser).catch(() => [])
+      ]);
       const effectiveTimeoutMs = localAcc ? fastTimeoutMs : Math.max(fastTimeoutMs, 5500);
       try {
-        const snap = await Promise.race([
+        const res = await Promise.race([
           getDocPromise,
           new Promise((resolve) => setTimeout(() => resolve('__TIMEOUT__'), effectiveTimeoutMs))
         ]);
-        if (snap === '__TIMEOUT__') {
+        if (res === '__TIMEOUT__') {
           getDocPromise
-            .then((lateSnap) => {
-              const updated = applyRemoteSnap(lateSnap);
+            .then(([lateSnap, lateRegOrders]) => {
+              const updated = applyRemoteSnap(lateSnap, lateRegOrders);
               if (updated) {
                 setActiveUser({
                   uid: fbUser.uid,
@@ -670,7 +788,8 @@
             })
             .catch((lateErr) => fb.notifySyncError?.('đọc hồ sơ tài khoản', lateErr));
         } else {
-          applyRemoteSnap(snap);
+          const [snap, regOrders] = res;
+          applyRemoteSnap(snap, regOrders);
         }
       } catch (err) {
         fb.notifySyncError?.('đọc hồ sơ tài khoản', err);
@@ -946,8 +1065,31 @@
       roleBadge.classList.toggle('is-admin', isAdmin);
     }
     if (welcomeName) {
-      welcomeName.textContent = isAdmin ? 'BẢNG QUẢN TRỊ DỮ LIỆU SINH' : `HỒ SƠ CỦA ${(user.name || 'BẠN').toUpperCase()}`;
-      welcomeName.title = welcomeName.textContent;
+      if (isAdmin) {
+        welcomeName.innerHTML =
+          '<span class="gc-acc-welcome-prefix">QUẢN TRỊ HỆ THỐNG</span><span class="gc-acc-welcome-name">BẢNG QUẢN TRỊ DỮ LIỆU SINH</span>';
+        welcomeName.title = 'BẢNG QUẢN TRỊ DỮ LIỆU SINH';
+      } else {
+        const displayName = (user.name || 'BẠN').toUpperCase();
+        const safeDisplay = displayName
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        welcomeName.innerHTML = `<span class="gc-acc-welcome-prefix">HỒ SƠ CỦA</span><span class="gc-acc-welcome-name">${safeDisplay}</span>`;
+        welcomeName.title = `HỒ SƠ CỦA ${displayName}`;
+      }
+      // Tự động co nhẹ cỡ chữ nếu tên tài khoản quá dài để luôn hiển thị trọn vẹn trên đúng 1 dòng
+      requestAnimationFrame(() => {
+        const nameEl = welcomeName.querySelector('.gc-acc-welcome-name');
+        if (!nameEl) return;
+        nameEl.style.fontSize = '';
+        const maxW = welcomeName.clientWidth;
+        if (maxW > 0 && nameEl.scrollWidth > maxW) {
+          const curSize = parseFloat(window.getComputedStyle(nameEl).fontSize) || 18;
+          const fitted = Math.max(11, Math.floor((curSize * maxW) / nameEl.scrollWidth));
+          nameEl.style.fontSize = `${fitted}px`;
+        }
+      });
     }
     if (emailLine) {
       emailLine.textContent = isAdmin
@@ -1046,7 +1188,7 @@
 
       savedList.innerHTML = `
         <div class="gc-acc-section-head">
-          <span>DỮ LIỆU BẢN ĐỒ SAO ĐÃ LƯU (${charts.length} / ${MAX_CHARTS_PER_USER} TỐI ĐA)</span>
+          <span>DỮ LIỆU BẢN ĐỒ SAO ĐÃ LƯU</span>
           ${isFull ? `<span class="gc-acc-limit-tag">Đã đạt giới hạn 3 bản đồ sao · Bạn có thể Sửa hoặc Xóa lá số bên dưới</span>` : ''}
         </div>
         ${charts
@@ -1055,11 +1197,16 @@
             const safeChartObj = { ...c, id: chartId };
             const serialized = JSON.stringify(safeChartObj).replace(/'/g, '&#39;');
             const safeName = String(c.name || 'Bản đồ sao').replace(/"/g, '&quot;');
+            const matchedOrder = findMatchingOrderForChart(c, currentAcc?.orders || []);
+            const orderBadgeHtml = matchedOrder
+              ? `<span style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-family:var(--f-mono);font-size:11px;color:#4ecdc4;">✦ Đã đăng ký giải mã (${matchedOrder.invoiceCode})</span>`
+              : '';
             return `
           <div class="gc-acc-card">
             <div class="gc-acc-card__info">
               <strong>✦ ${c.name}</strong>
               <span>Ngày sinh: ${String(c.day).padStart(2, '0')}/${String(c.month).padStart(2, '0')}/${c.year} lúc ${String(c.hour).padStart(2, '0')}:${String(c.minute).padStart(2, '0')} · Nơi sinh: ${c.placeName}</span>
+              ${orderBadgeHtml}
             </div>
             <div class="gc-acc-card__btns" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button type="button" class="gc-acc-open-chart" data-chart='${serialized}'>XEM BẢN ĐỒ SAO →</button>
@@ -1486,29 +1633,8 @@
         const chartPayload = JSON.parse(btn.getAttribute('data-chart'));
         sessionStorage.setItem('astrolish_natal_payload', JSON.stringify(chartPayload));
 
-        // Kiểm tra xem bản đồ sao này đã có hồ sơ đăng ký giải mã nào chưa
-        let matchedOrder = null;
-        try {
-          const targetDate = `${String(chartPayload.year || '').padStart(4, '0')}-${String(chartPayload.month || '').padStart(2, '0')}-${String(chartPayload.day || '').padStart(2, '0')}`;
-          const targetTime = `${String(chartPayload.hour ?? '').padStart(2, '0')}:${String(chartPayload.minute ?? '').padStart(2, '0')}`;
-          const targetPlace = normalizeBirthPlaceKey(chartPayload.placeName);
-          const allOrders = [];
-          const regRaw = localStorage.getItem('astrolish_registrations_v1');
-          if (regRaw) {
-            const parsedReg = JSON.parse(regRaw);
-            if (Array.isArray(parsedReg)) allOrders.push(...parsedReg);
-          }
-          const activeUser = getActiveUser();
-          const accs = loadAccounts();
-          const curAcc = accs.find((a) => a.email && activeUser?.email && a.email.toLowerCase() === activeUser.email.toLowerCase());
-          if (curAcc && Array.isArray(curAcc.orders)) allOrders.push(...curAcc.orders);
-
-          matchedOrder = allOrders.find((o) => {
-            if (!o || !o.invoiceCode || o.status === 'cancelled') return false;
-            const oPlace = normalizeBirthPlaceKey(o.birthPlace);
-            return o.birthDate === targetDate && o.birthTime === targetTime && (!oPlace || !targetPlace || oPlace === targetPlace);
-          });
-        } catch (_) {}
+        // Kiểm tra xem bản đồ sao này đã có hồ sơ đăng ký giải mã nào chưa (cả localStorage lẫn đơn đã đồng bộ từ Firestore)
+        const matchedOrder = findMatchingOrderForChart(chartPayload);
 
         const qsObj = {
           name: chartPayload.name,
