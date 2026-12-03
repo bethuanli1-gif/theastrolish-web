@@ -10,6 +10,38 @@
 
   const MONO = '\uFE0E';
   const $ = (id) => document.getElementById(id);
+  const STAR_SVG =
+    '<svg class="gc-rt-star__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0 C12 7.2 16.8 12 24 12 C16.8 12 12 16.8 12 24 C12 16.8 7.2 12 0 12 C7.2 12 12 7.2 12 0 Z" fill="currentColor"/><circle cx="12" cy="12" r="2.6" fill="#ffffff"/></svg>';
+
+  // Các mẫu chòm sao [x%, y%, role] theo độ rộng chu kỳ để giữ đường nối tự nhiên, không bị lặp đơn điệu
+  const CONSTELLATION_PATTERNS = {
+    short: [[[0, 50, 'anchor'], [100, 50, 'anchor']]],
+    medium: [
+      [[0, 62, 'anchor'], [48, 26, 'mid'], [100, 56, 'anchor']],
+      [[0, 38, 'anchor'], [54, 74, 'mid'], [100, 44, 'anchor']]
+    ],
+    long: [
+      [[0, 64, 'anchor'], [32, 26, 'mid'], [69, 72, 'minor'], [100, 38, 'anchor']],
+      [[0, 36, 'anchor'], [35, 74, 'minor'], [67, 28, 'mid'], [100, 60, 'anchor']],
+      [[0, 58, 'anchor'], [29, 28, 'mid'], [63, 44, 'minor'], [100, 70, 'anchor']]
+    ],
+    xlong: [
+      [[0, 62, 'anchor'], [24, 26, 'mid'], [51, 70, 'minor'], [77, 28, 'mid'], [100, 54, 'anchor']],
+      [[0, 38, 'anchor'], [25, 74, 'minor'], [52, 28, 'mid'], [76, 70, 'minor'], [100, 42, 'anchor']]
+    ]
+  };
+
+  function getConstellationPoints(widthPct, seed) {
+    const group =
+      widthPct < 10.5
+        ? CONSTELLATION_PATTERNS.short
+        : widthPct < 21
+        ? CONSTELLATION_PATTERNS.medium
+        : widthPct < 33
+        ? CONSTELLATION_PATTERNS.long
+        : CONSTELLATION_PATTERNS.xlong;
+    return group[seed % group.length];
+  }
 
   // Khóa cố định hành tinh 3D ở Hero là Sao Thổ (Saturn) để hình ảnh sắc nét, có vành đai biểu trưng cho chu kỳ thời gian
   window.__astrolishPlanet = 'saturn';
@@ -43,7 +75,7 @@
     const delayMs = Math.min(idx * 80, 480);
     const bigMetric =
       mode === 'current'
-        ? `<div class="rp-card__metric is-live"><strong>${item.daysRemaining}</strong><span>NGÀY CÒN LẠI</span></div>`
+        ? `<div class="rp-card__metric"><strong>${item.daysRemaining}</strong><span>NGÀY CÒN LẠI</span></div>`
         : `<div class="rp-card__metric is-upcoming"><strong>${item.daysUntilStart}</strong><span>NGÀY NỮA BẮT ĐẦU</span></div>`;
 
     return `
@@ -111,22 +143,47 @@
       .map((row, rowIdx) => {
         const delayMs = Math.min(rowIdx * 55, 480);
         const barsHtml = (row.periods || [])
-          .map((p) => {
+          .map((p, periodIdx) => {
             const b = p.timelineBar;
             if (!b || b.widthPct <= 0) return '';
+            const safeWidth = Math.max(b.widthPct, 2);
+            const centerPct = b.leftPct + safeWidth / 2;
             const cls = [
               'gc-rt-bar',
               p.isCurrent ? 'is-current' : '',
-              b.clippedStart ? 'is-clip-start' : '',
-              b.clippedEnd ? 'is-clip-end' : ''
+              centerPct < 18 ? 'is-tip-left' : centerPct > 82 ? 'is-tip-right' : '',
+              rowIdx === 0 ? 'is-tip-bottom' : ''
             ]
               .filter(Boolean)
               .join(' ');
 
+            const pts = getConstellationPoints(safeWidth, rowIdx + periodIdx);
+            const polylinePoints = pts
+              .map(([x, y]) => `${x},${((y / 100) * 34).toFixed(1)}`)
+              .join(' ');
+
+            const starsHtml = pts
+              .map(([x, y, role], idx) => {
+                if ((idx === 0 && b.clippedStart) || (idx === pts.length - 1 && b.clippedEnd)) {
+                  return '';
+                }
+                const twinkleDelay = ((rowIdx * 0.45 + idx * 0.65) % 3.2).toFixed(2);
+                return `<span class="gc-rt-star gc-rt-star--${role}" style="left:${x}%;top:${y}%;--twinkle-delay:${twinkleDelay}s;">${
+                  role === 'minor' ? '' : STAR_SVG
+                }</span>`;
+              })
+              .join('');
+
             return `
-              <div class="${cls}" style="left:${b.leftPct}%;width:${Math.max(b.widthPct, 1.5)}%;" tabindex="0">
-                <span class="gc-rt-dot gc-rt-dot--start"></span>
-                <span class="gc-rt-dot gc-rt-dot--end"></span>
+              <div class="${cls}" style="left:${b.leftPct}%;width:${safeWidth}%;" tabindex="0">
+                <div class="gc-rt-bar__visual" aria-hidden="true">
+                  <span class="gc-rt-const-glow"></span>
+                  <svg class="gc-rt-const-svg" viewBox="0 0 100 34" preserveAspectRatio="none">
+                    <polyline class="gc-rt-const-halo" points="${polylinePoints}" vector-effect="non-scaling-stroke" />
+                    <polyline class="gc-rt-const-line" points="${polylinePoints}" vector-effect="non-scaling-stroke" />
+                  </svg>
+                  ${starsHtml}
+                </div>
                 <div class="gc-rt-tooltip">
                   <div class="gc-rt-tooltip__title">${p.symbol}${MONO} ${p.nameVi} Nghịch Hành</div>
                   <div class="gc-rt-tooltip__date">${p.startDate.formattedVi} – ${p.endDate.formattedVi}</div>

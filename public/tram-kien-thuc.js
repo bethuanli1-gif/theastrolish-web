@@ -18,7 +18,6 @@
    * ========================================================================== */
   const ARTICLE_DETAILS = {
     '4-nhom-nguyen-to': {
-      code: '#01',
       cat: '12 Cung Hoàng Đạo',
       title: '4 Nhóm Nguyên Tố & Bức Tranh Năng Lượng Đa Sắc',
       lead:
@@ -51,7 +50,6 @@
     },
 
     'nha-10-midheaven': {
-      code: '#02',
       cat: '12 Nhà Chiêm Tinh',
       title: 'Nhà 10 (Midheaven) — La Bàn Danh Vọng & Đỉnh Cao Sự Nghiệp',
       lead:
@@ -83,7 +81,6 @@
     },
 
     'tam-hop-va-vuong-goc': {
-      code: '#03',
       cat: 'Góc Chiếu Thiên Thể',
       title: 'Tam Hợp (Trine) & Vuông Góc (Square): Dòng Chảy & Đòn Bẩy',
       lead:
@@ -115,7 +112,6 @@
     },
 
     'he-nha-placidus-gio-sinh': {
-      code: '#04',
       cat: 'Nhập Môn Chiêm Tinh',
       title: 'Hệ Nhà Placidus & Tropical Astrology: Tại Sao Giờ Sinh Lại Quyết Định?',
       lead:
@@ -147,7 +143,6 @@
     },
 
     'bo-cap-kha-nang-tai-sinh': {
-      code: '#05',
       cat: '12 Cung Hoàng Đạo',
       title: 'Bọ Cạp (Scorpio) & Khả Năng Tái Sinh Từ Đống Tro Tàn',
       lead:
@@ -179,7 +174,6 @@
     },
 
     'nghich-hanh-retrograde-la-gi': {
-      code: '#06',
       cat: 'Nhập Môn Chiêm Tinh',
       title: 'Nghịch Hành (Retrograde) Là Gì? Đừng Lo Lắng, Đó Là Cơ Hội Tự Soi Rọi',
       lead:
@@ -374,12 +368,8 @@
     const resultMeta = $('ksResultMeta');
     const emptyState = $('ksEmptyState');
     const resetBtn = $('ksResetFilterBtn');
-    const totalStat = $('ksTotalCountStat');
 
     const total = cards.length;
-    if (totalStat) {
-      totalStat.textContent = String(total).padStart(2, '0');
-    }
 
     const catCounts = { all: total };
     cards.forEach((card) => {
@@ -485,7 +475,6 @@
     const modalCopyBtn = $('ksReaderCopyBtn');
     if (!modal) return;
 
-    const codeEl = $('ksReaderCode');
     const catEl = $('ksReaderCat');
     const titleEl = $('ksReaderTitle');
     const leadEl = $('ksReaderLead');
@@ -502,7 +491,6 @@
 
       currentOpenSlug = slug;
 
-      if (codeEl) codeEl.textContent = data.code;
       if (catEl) catEl.textContent = data.cat;
       if (titleEl) titleEl.textContent = data.title;
       if (leadEl) leadEl.textContent = data.lead;
